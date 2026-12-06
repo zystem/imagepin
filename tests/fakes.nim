@@ -73,6 +73,7 @@ type
   FakeArtifact* = object
     digest*: string
     tags*: seq[string]
+    pushTime*: string       ## ISO 8601; it sorts as text
 
   FakeHarbor* = ref object
     repos*: Table[string, seq[FakeArtifact]]   ## "project/repo" -> artifacts
@@ -88,8 +89,10 @@ proc digestOf*(n: int): string =
   ## 64 hex characters that differ in the first 12 too, like real digests
   "sha256:" & toHex(n, 4).toLowerAscii().repeat(16)
 
-proc add*(h: FakeHarbor; project, repo: string; digest: string; tags: seq[string] = @[]) =
-  h.repos.mgetOrPut(project & "/" & repo, @[]).add FakeArtifact(digest: digest, tags: tags)
+proc add*(h: FakeHarbor; project, repo: string; digest: string; tags: seq[string] = @[];
+    pushTime = "") =
+  h.repos.mgetOrPut(project & "/" & repo, @[]).add FakeArtifact(digest: digest, tags: tags,
+    pushTime: pushTime)
 
 proc tagsOf*(h: FakeHarbor; project, repo, digest: string): seq[string] =
   for a in h.repos.getOrDefault(project & "/" & repo):
@@ -104,7 +107,7 @@ proc findIndex(h: FakeHarbor; key, reference: string): int =
   -1
 
 proc artifactJson(a: FakeArtifact): string =
-  """{"digest":"""" & a.digest & """","tags":[""" &
+  """{"digest":"""" & a.digest & """","push_time":"""" & a.pushTime & """","tags":[""" &
     a.tags.mapIt("""{"name":"""" & it & """"}""").join(",") & "]}"
 
 proc requester*(h: FakeHarbor): Requester =
@@ -148,6 +151,10 @@ proc requester*(h: FakeHarbor): Requester =
           if idx < 0:
             return HttpResult(code: 404, body: "{}")
           let tag = body.split('"')[3]
+          for a in h.repos[key]:        # a tag name is unique in a repository; Harbor 2.15 answers 409
+            if tag in a.tags:
+              return HttpResult(code: 409, body: """{"errors":[{"code":"CONFLICT","message":"tag """ & tag &
+                """ already exists under the repository 1"}]}""")
           h.repos[key][idx].tags.add tag
           return HttpResult(code: 201, body: "")
         if seg.len == 8 and meth == HttpDelete:

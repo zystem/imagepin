@@ -15,7 +15,7 @@ _Kind: reference._ All settings are environment variables. Every one needs a res
 | `SOURCES` | no | `all` | `all`, or a comma list of `pods,deployments,statefulsets,daemonsets,replicasets,jobs,cronjobs`. A smaller list pins less and never removes a pin of a kind that is not read, while it is incomplete: see the sweep rules in [how it works](how-it-works.md). |
 | `DRY_RUN` | no | `false` | `1`, `true` or `yes`: nothing is written to Harbor. |
 | `REFRESH_INTERVAL_SECONDS` | no | `300` | Time between cycles. |
-| `UNPIN_AFTER_SECONDS` | no | `604800` (7 days) | Grace time of a pin whose image left the cluster. `0`: pins are never removed. **Dangerous when small**: a short value removes the pin of an image that a CronJob needs next month. Keep it longer than the longest time between two runs of anything. |
+| `UNPIN_AFTER_SECONDS` | no | `0` (never) | Grace time of the pin on a repository that the cluster does not use any more. `0`: the pin is never removed (no sweep, so the right `artifact: list` is not needed either). **Dangerous when small**: a short value removes the pin of an image that a CronJob needs next month. Keep it longer than the longest time between two runs of anything. |
 | `SWEEP_INTERVAL_SECONDS` | no | `3600` | Time between scans for old pins. |
 | `SWEEP_PROJECTS` | no | empty | Comma list of Harbor projects to scan besides those of the images in use now (and those that this process has seen). Needed to clean up after a project left the cluster completely, and after a restart. |
 | `HTTP_TIMEOUT_SECONDS` | no | `30` | Timeout of one HTTP request. |
@@ -34,7 +34,7 @@ _Kind: reference._ All settings are environment variables. Every one needs a res
 
 ## The pin tag
 
-`imagepin-<CLUSTER_NAME>-<first 12 hex characters of the sha256 digest>`, for example `imagepin-prod-1-0123456789ab`. A Harbor tag is 128 characters at most; the cluster name part is limited to 40.
+`imagepin-<CLUSTER_NAME>`, for example `imagepin-prod-1`: one tag per cluster, the same name in every repository, on the one image of the repository that the cluster uses (it moves when that image changes). A Harbor tag is 128 characters at most; the cluster name part is limited to 40. Two clusters that use one Harbor must have different names: with the same name they would take the tag from each other every cycle.
 
 ## Rights in Kubernetes
 
@@ -58,15 +58,18 @@ _Kind: reference._ All settings are environment variables. Every one needs a res
 | `imagepin_images_in_use` | gauge | | distinct image references in the cluster, any registry |
 | `imagepin_images_foreign` | gauge | | references of other registries (skipped) |
 | `imagepin_images_unparseable` | gauge | | references that are not valid, or have no project |
-| `imagepin_images_pinned` | gauge | | images of this Harbor that carry a pin after the cycle |
+| `imagepin_images_pinned` | gauge | | repositories whose pin is on the image that the cluster uses, after the cycle |
+| `imagepin_images_unpinned` | gauge | | images in use that do not carry the pin because another image of the same repository does (a tag is on one image only); `0` when each repository has one image in use |
 | `imagepin_images_missing` | gauge | | images in use that Harbor does not have |
 | `imagepin_image_missing` | gauge | `project`, `repository`, `reference` | one per missing image; 1 |
 | `imagepin_images_failed` | gauge | | images that could not be read or tagged in the cycle |
 | `imagepin_pins_would_create` | gauge | | dry run only: pins that would be added |
+| `imagepin_pins_would_move` | gauge | | dry run only: pins that would be moved to another image |
 | `imagepin_pins_would_remove` | gauge | | dry run only: pins that would be removed |
-| `imagepin_pins_stale` | gauge | | pins that no image needs, found by the last sweep |
-| `imagepin_pins_created_total` | counter | | pins added since the start |
-| `imagepin_pins_removed_total` | counter | | pins removed since the start |
+| `imagepin_pins_stale` | gauge | | pins on repositories that the cluster does not use, found by the last sweep |
+| `imagepin_pins_created_total` | counter | | pins added where there was none, since the start |
+| `imagepin_pins_moved_total` | counter | | pins moved to another image, since the start |
+| `imagepin_pins_removed_total` | counter | | pins removed from repositories that the cluster left, since the start |
 | `imagepin_sweep_errors` | gauge | | errors in the last sweep |
 | `imagepin_sweep_last_timestamp_seconds` | gauge | | start of the last sweep; `0` if none |
 | `imagepin_dry_run` | gauge | | 1 in dry run |

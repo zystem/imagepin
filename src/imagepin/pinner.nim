@@ -1,7 +1,9 @@
-## One cycle: read the images of the cluster, pin them in Harbor, and now and
-## then remove the pins of images that the cluster no longer uses.
+## One cycle: read the images of the cluster, and in every repository that the
+## cluster uses put the tag of the cluster on one image (moving it from the image
+## that carried it); now and then, if asked, remove the tag from repositories that
+## the cluster no longer uses.
 
-import std/[strutils, tables, sets, algorithm]
+import std/[strutils, tables, sets, algorithm, sequtils]
 import promlite
 import kubeclient
 import ./[httpx, imageref, kube, harbor, log]
@@ -13,9 +15,9 @@ type
     harborHosts*: seq[string]    ## registry hosts that are this Harbor
     sources*: seq[Source]
     dryRun*: bool
-    unpinAfterSeconds*: int      ## 0: a pin is never removed
+    unpinAfterSeconds*: int      ## 0: the tag is never removed from a repository that the cluster left
     sweepIntervalSeconds*: int
-    sweepProjects*: seq[string]  ## projects to look at for stale pins, besides
+    sweepProjects*: seq[string]  ## projects to look at for stale tags, besides
                                  ## those whose images run now
 
   Missing* = object
@@ -27,9 +29,12 @@ type
     imagesInUse*: int        ## distinct references, any registry
     foreign*: int            ## of another registry
     unparseable*: int
-    pinned*: int             ## pinned after this cycle (already or new)
-    created*: int
+    pinned*: int             ## repositories whose tag is on the right image after this cycle
+    created*: int            ## tags added where there was none
+    moved*: int              ## tags moved to another image
+    unpinned*: int           ## images in use that cannot carry the tag: another image of the same repository does
     wouldCreate*: int
+    wouldMove*: int
     missing*: seq[Missing]
     failed*: int
     sweepRan*: bool
@@ -40,17 +45,18 @@ type
     startedAt*, durationSeconds*: float
 
   PinnerState* = object
-    ## When a pin was last wanted, by "project/repo:tag". In memory only: after
-    ## a restart every pin that is not wanted starts its grace time again.
+    ## When a repository was last used by the cluster, by "project/repo". In
+    ## memory only: after a restart every tag that is not wanted starts its
+    ## grace time again.
     lastWanted*: Table[string, float]
     lastSweep*: float
-    createdTotal*, removedTotal*: int64
+    createdTotal*, movedTotal*, removedTotal*: int64
     cycles*: int64
     last*: CycleStats
     lastSuccess*: float
 
-proc pinKey(project, repo, tag: string): string =
-  project & "/" & repo & ":" & tag
+proc pinKey(project, repo: string): string =
+  project & "/" & repo
 
 proc incompleteSources(s: CycleStats): bool =
   for r in s.sources:
@@ -59,7 +65,7 @@ proc incompleteSources(s: CycleStats): bool =
 
 proc sweep(cfg: Config; harborReq: Requester; state: var PinnerState; now: float;
     wantedKeys: HashSet[string]; projects: HashSet[string]; stats: var CycleStats) =
-  let prefix = pinTagPrefix(cfg.cluster)
+  let tag = pinTagName(cfg.cluster)
   var seen = initHashSet[string]()
   var projectList: seq[string]
   for p in projects:
@@ -77,13 +83,13 @@ proc sweep(cfg: Config; harborReq: Requester; state: var PinnerState; now: float
     for repo in repos:
       var pins: seq[PinnedTag]
       try:
-        pins = listPinnedTags(harborReq, cfg.harborApi, project, repo, prefix)
+        pins = listPinnedTags(harborReq, cfg.harborApi, project, repo, tag)
       except CatchableError as e:
         logError("sweep: " & e.msg)
         inc stats.sweepErrors
         continue
       for pin in pins:
-        let key = pinKey(pin.project, pin.repo, pin.tag)
+        let key = pinKey(pin.project, pin.repo)
         seen.incl key
         if key in wantedKeys:
           continue
@@ -172,44 +178,89 @@ proc runCycle*(cfg: Config; kube: Client; harborReq: Requester; state: var Pinne
   result.imagesInUse = allRefs.len
   result.foreign = foreignRefs.len
 
-  # 3. pin
+  # 3. the tag of the cluster, once in every repository. Several images of one
+  # repository can run at the same time, and Harbor lets a tag name be on one
+  # artifact only: the tag goes to the image that was pushed first (it is the one
+  # that retention takes first), and the others are counted as unpinned.
+  type Found = object
+    digest, pushTime: string
   var wantedKeys = initHashSet[string]()
   var projects = initHashSet[string]()
-  var done = initHashSet[string]()      # project/repo@digest handled
+  var byRepo = initOrderedTable[string, seq[Found]]()
+  var repoOf = initTable[string, (string, string)]()
   for w in wants:
     projects.incl w.project
+    let key = pinKey(w.project, w.repo)
+    wantedKeys.incl key
+    state.lastWanted[key] = now
+    repoOf[key] = (w.project, w.repo)
     try:
       let info = getArtifact(harborReq, cfg.harborApi, w.project, w.repo, w.reference)
       if not info.found:
         result.missing.add Missing(project: w.project, repo: w.repo, reference: w.reference)
         logError("not in Harbor: " & w.project & "/" & w.repo & " " & w.reference)
         continue
-      let digest = if w.byDigest: w.reference else: info.digest
-      let doneKey = w.project & "/" & w.repo & "@" & digest
-      if doneKey in done:
-        continue
-      done.incl doneKey
-      let tag = pinTagName(cfg.cluster, digest)
-      wantedKeys.incl pinKey(w.project, w.repo, tag)
-      state.lastWanted[pinKey(w.project, w.repo, tag)] = now
-      if tag in info.tags:
-        inc result.pinned
-        continue
-      if cfg.dryRun:
-        inc result.wouldCreate
-        logInfo("dry run: would add tag " & tag & " to " & w.project & "/" & w.repo &
-          "@" & digest)
-        continue
-      addTag(harborReq, cfg.harborApi, w.project, w.repo, digest, tag)
-      inc result.created
-      inc state.createdTotal
-      inc result.pinned
-      logInfo("added tag " & tag & " to " & w.project & "/" & w.repo & "@" & digest)
+      var list = byRepo.getOrDefault(key)
+      if list.allIt(it.digest != info.digest):
+        list.add Found(digest: info.digest, pushTime: info.pushTime)
+      byRepo[key] = list
     except CatchableError as e:
       inc result.failed
       logError(w.project & "/" & w.repo & " " & w.reference & ": " & e.msg)
 
-  # 4. remove the pins of images that left the cluster
+  let tag = pinTagName(cfg.cluster)
+  for key, found in byRepo:
+    let (project, repo) = repoOf[key]
+    var cands = found
+    cands.sort(proc (x, y: Found): int =
+      result = cmp(x.pushTime, y.pushTime)
+      if result == 0:
+        result = cmp(x.digest, y.digest))
+    let chosen = cands[0]
+    if cands.len > 1:
+      result.unpinned += cands.len - 1
+      logInfo(project & "/" & repo & ": " & $cands.len & " images are in use, and a tag " &
+        "is on one image only: " & chosen.digest & " (pushed first) carries " & tag &
+        "; not pinned: " & cands[1 .. ^1].mapIt(it.digest).join(", "))
+    try:
+      let holder = getArtifact(harborReq, cfg.harborApi, project, repo, tag)
+      if holder.found and holder.digest == chosen.digest:
+        inc result.pinned
+        continue
+      if cfg.dryRun:
+        if holder.found:
+          inc result.wouldMove
+          logInfo("dry run: would move tag " & tag & " of " & project & "/" & repo &
+            " from " & holder.digest & " to " & chosen.digest)
+        else:
+          inc result.wouldCreate
+          logInfo("dry run: would add tag " & tag & " to " & project & "/" & repo &
+            "@" & chosen.digest)
+        continue
+      if holder.found:
+        # Harbor does not move a tag (it answers 409): take it off, put it on. Between
+        # the two calls nothing carries it; if the second fails, the next cycle puts it on.
+        deleteTag(harborReq, cfg.harborApi, project, repo, holder.digest, tag)
+        try:
+          addTag(harborReq, cfg.harborApi, project, repo, chosen.digest, tag)
+        except CatchableError as e:
+          raise newException(HarborError, "the tag " & tag & " was taken off " & holder.digest &
+            " and could not be put on " & chosen.digest & ": " & e.msg)
+        inc result.moved
+        inc state.movedTotal
+        logInfo("moved tag " & tag & " of " & project & "/" & repo & " from " &
+          holder.digest & " to " & chosen.digest)
+      else:
+        addTag(harborReq, cfg.harborApi, project, repo, chosen.digest, tag)
+        inc result.created
+        inc state.createdTotal
+        logInfo("added tag " & tag & " to " & project & "/" & repo & "@" & chosen.digest)
+      inc result.pinned
+    except CatchableError as e:
+      inc result.failed
+      logError(project & "/" & repo & ": " & e.msg)
+
+  # 4. take the tag off the repositories that the cluster no longer uses (only if asked)
   for p in cfg.sweepProjects:
     projects.incl p
   for key in state.lastWanted.keys:
@@ -247,23 +298,29 @@ proc emitMetrics*(m: var MetricsBuilder; cfg: Config; state: PinnerState) =
     s.imagesInUse)
   g("imagepin_images_foreign", "Image references of other registries, not pinned", s.foreign)
   g("imagepin_images_unparseable", "Image references that could not be used", s.unparseable)
-  g("imagepin_images_pinned", "Images of this Harbor that carry a pin after the last cycle",
+  g("imagepin_images_pinned", "Repositories whose tag is on the image that the cluster uses, after the last cycle",
     s.pinned)
+  g("imagepin_images_unpinned",
+    "Images in use that do not carry the tag, because another image of the same repository does",
+    s.unpinned)
   g("imagepin_images_missing",
     "Images in use that Harbor does not have: retention was too quick, or they were never pushed",
     s.missing.len)
   g("imagepin_images_failed", "Images that could not be pinned in the last cycle", s.failed)
-  g("imagepin_pins_would_create", "Pins that a dry run would create", s.wouldCreate)
-  g("imagepin_pins_stale", "Pins in Harbor that no image in the cluster needs (last sweep)",
+  g("imagepin_pins_would_create", "Tags that a dry run would add", s.wouldCreate)
+  g("imagepin_pins_would_move", "Tags that a dry run would move to another image", s.wouldMove)
+  g("imagepin_pins_stale", "Tags in repositories that the cluster no longer uses (last sweep)",
     s.stalePins)
-  g("imagepin_pins_would_remove", "Pins that a dry run would remove", s.wouldRemove)
+  g("imagepin_pins_would_remove", "Tags that a dry run would remove", s.wouldRemove)
   g("imagepin_sweep_errors", "Errors in the last sweep", s.sweepErrors)
   g("imagepin_sweep_last_timestamp_seconds", "Start of the last sweep; 0 if none",
     state.lastSweep)
   g("imagepin_dry_run", "1 when nothing is written to Harbor", if cfg.dryRun: 1 else: 0)
-  m.help("imagepin_pins_created_total", "Pins created since the start")
+  m.help("imagepin_pins_created_total", "Tags added where there was none, since the start")
   m.counter("imagepin_pins_created_total", state.createdTotal)
-  m.help("imagepin_pins_removed_total", "Pins removed since the start")
+  m.help("imagepin_pins_moved_total", "Tags moved to another image, since the start")
+  m.counter("imagepin_pins_moved_total", state.movedTotal)
+  m.help("imagepin_pins_removed_total", "Tags removed from repositories that the cluster left, since the start")
   m.counter("imagepin_pins_removed_total", state.removedTotal)
   m.help("imagepin_source_up", "1 when the list of this kind of object was read completely")
   m.help("imagepin_source_objects", "Objects of this kind that were read")

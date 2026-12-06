@@ -18,16 +18,19 @@ _Kind: how-to, by message._ Find the line of the log (`kubectl -n imagepin logs 
 
 | Message | Meaning | What to do |
 |---|---|---|
-| `cannot list <kind>: HTTP 403 for …` | the ServiceAccount may not list this kind | check the ClusterRole and its binding; images of this kind are not pinned and no pin is removed until it works |
+| `cannot list <kind>: HTTP 403 for …` | the ServiceAccount may not list this kind | check the ClusterRole and its binding; images of this kind are not pinned and no pin is moved or removed until it works |
 | `cannot list <kind>: HTTP 5xx / timeout` | the API server is busy or unreachable | it is tried again next cycle; if it stays, see `ImagePinSourceIncomplete` |
 | `not in Harbor: <project>/<repo> <ref>` | the cluster uses an image that Harbor does not have | push it again; see `ImagePinImageMissing` |
 | `<project>/<repo> <ref>: … HTTP 401` | wrong robot name or secret | fix the Secret |
 | `<project>/<repo> <ref>: … HTTP 403` | the robot lacks a right in that project | see [Harbor setup](harbor-setup.md), step 1 |
-| `add tag … HTTP 409` | the tag exists on another artifact, or a rule forbids it | look at the tags of the repository; check tag immutability rules |
+| `add tag … HTTP 409, the tag is on another artifact of the repository` | the pin is on another artifact and imagepin did not take it off (it was put there between the read and the write, perhaps by a second imagepin with the same `clusterName`) | check that no other imagepin has this cluster's name. The next cycle moves the tag. A 409 for the same artifact is not an error: the pin is there |
+| `the tag … was taken off … and could not be put on …` | a move was cut in the middle: the delete worked, the add did not | the image is without the pin until the next cycle puts it on; look at the line after the colon for the cause (the right `tag: create`, tag immutability) |
+| `<project>/<repo>: <n> images are in use, and a tag is on one image only …` | one repository has more than one image in use | not an error: see `imagepin_images_unpinned` and the [FAQ](faq.md) |
+| `add tag … HTTP 403` | the robot may not create tags | see [Harbor setup](harbor-setup.md), step 1 (tag: create), and tag immutability rules |
 | `'<image>' has no project in its name` | a reference of the Harbor host without `project/repo` | the image cannot be in Harbor under that name; fix the workload |
 | `bad image reference: …` or `unsupported digest in …` | a container image field imagepin cannot read | fix the workload |
 | `sweep skipped: the picture of the cluster is not complete` | a list failed, or no Pod was listed, or an image failed | not an error by itself: pins are kept. Fix the cause that the lines before it name |
-| `sweep: list repositories … HTTP …` / `sweep: list artifacts …` | the sweep cannot read Harbor | check the rights of the robot (repository: list, artifact: read) |
+| `sweep: list repositories … HTTP …` / `sweep: list artifacts … HTTP 403` | the sweep (only on with `UNPIN_AFTER_SECONDS` > 0) cannot read Harbor | check the rights of the robot (repository: list, artifact: list; checked: without `artifact: list` every project answers 403 and the pins stay) |
 | `dry run: would add tag …` / `would remove tag …` | `DRY_RUN` is on | this is what a real run would write |
 
 ## Alerts

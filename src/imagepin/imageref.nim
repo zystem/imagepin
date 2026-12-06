@@ -13,7 +13,6 @@ type
 const
   PinTagPrefix* = "imagepin-"
   DigestHexLen = 64
-  ShortDigestLen* = 12
 
 proc isHex(s: string): bool =
   s.len > 0 and s.allIt(it in {'0'..'9', 'a'..'f'})
@@ -78,12 +77,10 @@ proc isValidClusterName*(name: string): bool =
     return false
   name.allIt(it in {'a'..'z', '0'..'9', '.', '-'})
 
-proc pinTagPrefix*(cluster: string): string =
-  PinTagPrefix & cluster & "-"
-
-proc pinTagName*(cluster, digest: string): string =
-  ## The tag of one artifact for one cluster. A tag name is one per repository
-  ## in Harbor, so it must be different for every artifact.
-  if not isValidDigest(digest):
-    raise newException(ValueError, "not a sha256 digest: '" & digest & "'")
-  pinTagPrefix(cluster) & digest[7 ..< 7 + ShortDigestLen]
+proc pinTagName*(cluster: string): string =
+  ## The tag of one cluster: the same name in every repository, on the one image
+  ## of that repository that the cluster pins. Another cluster, with another
+  ## imagepin, has another tag name, so the two do not touch each other's tags.
+  if not isValidClusterName(cluster):
+    raise newException(ValueError, "not a valid cluster name: '" & cluster & "'")
+  PinTagPrefix & cluster

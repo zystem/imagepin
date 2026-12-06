@@ -8,6 +8,7 @@ type
   ArtifactInfo* = object
     found*: bool           ## false on 404
     digest*: string
+    pushTime*: string      ## ISO 8601 in UTC: it sorts as text
     tags*: seq[string]
 
   HarborError* = object of CatchableError
@@ -31,6 +32,7 @@ proc getArtifact*(req: Requester; api, project, repo, reference: string): Artifa
   let root = doc.root()
   result.found = true
   result.digest = root.getStr("digest")
+  result.pushTime = root.getStr("push_time")
   let tags = root["tags"]
   if tags.isArray:
     for t in tags.items:
@@ -39,9 +41,19 @@ proc getArtifact*(req: Requester; api, project, repo, reference: string): Artifa
 proc addTag*(req: Requester; api, project, repo, digest, tag: string) =
   let resp = req(HttpPost, repoUrl(api, project, repo) & "/artifacts/" &
     encodeUrl(digest) & "/tags", "{\"name\":\"" & tag & "\"}")
-  if resp.code notin [200, 201]:
+  if resp.code in [200, 201]:
+    return
+  if resp.code == 409:
+    # Harbor 2.15 answers 409 when the tag exists in the repository, on this artifact or on another
+    # (it never moves a tag). On this one it is what we wanted: another writer, or an earlier
+    # attempt whose answer was lost, was first. On another one it is a real conflict.
+    let now = getArtifact(req, api, project, repo, digest)
+    if now.found and tag in now.tags:
+      return
     raise newException(HarborError, "add tag " & tag & " to " & project & "/" & repo &
-      "@" & digest & ": HTTP " & $resp.code)
+      "@" & digest & ": HTTP 409, the tag is on another artifact of the repository")
+  raise newException(HarborError, "add tag " & tag & " to " & project & "/" & repo &
+    "@" & digest & ": HTTP " & $resp.code)
 
 proc deleteTag*(req: Requester; api, project, repo, digest, tag: string) =
   let resp = req(HttpDelete, repoUrl(api, project, repo) & "/artifacts/" &
@@ -94,12 +106,13 @@ proc listRepositories*(req: Requester; api, project: string): seq[string] =
       return
     inc page
 
-proc listPinnedTags*(req: Requester; api, project, repo, prefix: string): seq[PinnedTag] =
-  ## The tags that start with `prefix`, in one repository.
+proc listPinnedTags*(req: Requester; api, project, repo, tag: string): seq[PinnedTag] =
+  ## The artifacts of one repository that carry the tag `tag` (the filter of
+  ## Harbor matches by prefix, so the name is compared again here).
   var page = 1
   while true:
     let resp = req(HttpGet, repoUrl(api, project, repo) & "/artifacts?page=" & $page &
-      "&page_size=100&with_tag=true&q=" & encodeUrl("tags=~" & prefix), "")
+      "&page_size=100&with_tag=true&q=" & encodeUrl("tags=~" & tag), "")
     if resp.code != 200:
       raise newException(HarborError, "list artifacts of " & project & "/" & repo &
         ": HTTP " & $resp.code)
@@ -114,7 +127,7 @@ proc listPinnedTags*(req: Requester; api, project, repo, prefix: string): seq[Pi
         continue
       for t in tags.items:
         let name = t.getStr("name")
-        if name.startsWith(prefix):
+        if name == tag:
           result.add PinnedTag(project: project, repo: repo,
             digest: a.getStr("digest"), tag: name)
     if root.len < 100:

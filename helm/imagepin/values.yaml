@@ -12,10 +12,11 @@ fullnameOverride: ""
 podAnnotations: {}
 podLabels: {}
 
-# Required. The name of this cluster: it is part of the tag that is put on
-# every image ("imagepin-<clusterName>-<12 hex of the digest>"). Lower case
-# letters, digits, "." and "-", 40 characters at most. Do not change it later:
-# the pins that carry the old name would stay in Harbor for ever.
+# Required. The name of this cluster: it is the tag that is put on the image
+# in use in every repository ("imagepin-<clusterName>"). It must be different
+# in every cluster that uses this Harbor. Lower case letters, digits, "." and
+# "-", 40 characters at most. Do not change it later: the tags with the old
+# name would stay in Harbor for ever.
 clusterName: ""
 
 harbor:
@@ -44,10 +45,10 @@ dryRun: false
 # How often the cluster is read, and Harbor written.
 refreshIntervalSeconds: 300
 
-# How long an image may be out of use before its pin is removed. 0 = pins
-# are never removed.
-unpinAfterSeconds: 604800
-# How often Harbor is scanned for pins that are no longer wanted.
+# How long a repository may be out of use before the pin is taken off it.
+# 0 = never (no sweep; the right `artifact: list` in Harbor is not needed then).
+unpinAfterSeconds: 0
+# How often Harbor is scanned for pins that are no longer wanted (only if the above is more than 0).
 sweepIntervalSeconds: 3600
 # Projects to scan besides those of the images that run now.
 sweepProjects: []

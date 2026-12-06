@@ -60,7 +60,7 @@ proc main() =
     stderr.writeLine("SOURCES: " & e.msg)
     quit(2)
   cfg.dryRun = envBool("DRY_RUN")
-  cfg.unpinAfterSeconds = envInt("UNPIN_AFTER_SECONDS", 604800)
+  cfg.unpinAfterSeconds = envInt("UNPIN_AFTER_SECONDS", 0)
   cfg.sweepIntervalSeconds = envInt("SWEEP_INTERVAL_SECONDS", 3600)
   cfg.sweepProjects = csv("SWEEP_PROJECTS")
 

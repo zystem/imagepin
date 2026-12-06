@@ -60,11 +60,13 @@ suite "image references":
     check digestFromImageId("sha256:" & d[7 .. ^1]) == ""
     check digestFromImageId("") == ""
 
-  test "pin tag":
-    let d = digestOf64()
-    check pinTagName("prod-1", d) == "imagepin-prod-1-" & d[7 ..< 19]
-    check pinTagPrefix("prod-1") == "imagepin-prod-1-"
-    expect ValueError: discard pinTagName("prod-1", "latest")
+  test "the tag of a cluster is one name, the same in every repository":
+    check pinTagName("prod-1") == "imagepin-prod-1"
+    check pinTagName("a.b") == "imagepin-a.b"
+    check pinTagName("prod") != pinTagName("prod-1")
+    expect ValueError: discard pinTagName("Prod")
+    expect ValueError: discard pinTagName("")
+    check pinTagName("x".repeat(40)).len <= 128          # Harbor's limit for a tag
 
   test "cluster names":
     check isValidClusterName("prod-1")

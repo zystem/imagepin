@@ -42,7 +42,7 @@ nimble buildPinner
 ```
 
 ```bash
-tests/e2e/run.sh
+python3 tests/e2e/run.py
 ```
 
 It prints what it checked (the output below is complete; the run takes about three seconds):
@@ -72,7 +72,7 @@ Next: [how it works](docs/how-it-works.md), then [install it in a cluster](docs/
 
 | Way | Use for | Page |
 |---|---|---|
-| `tests/e2e/run.sh` | trying it, tests | this page |
+| `tests/e2e/run.py` | trying it, tests | this page |
 | Helm chart `helm/imagepin` | a cluster (test or production) | [install](docs/install.md) |
 | The binary (`nimble buildPinner`, `build/imagepin`) | development; it needs a cluster to read, or `KUBE_API_URL` for a proxy | [reference](docs/reference.md) |
 | The `Dockerfile` | building the image that the chart runs | [install](docs/install.md) |

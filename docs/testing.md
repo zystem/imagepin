@@ -4,9 +4,9 @@ _Kind: how-to._
 
 | What | Command | Needs |
 |---|---|---|
-| 51 tests in 6 programs, JUnit XML in `build/test-results/` (it builds the binary and runs the try-it of the README too) | `nimble test` | Nim, nimble, python3, curl |
-| fake-cluster run (the try-it of the README) | `nimble buildPinner && tests/e2e/run.sh` | python3, curl |
-| alert rules: `promtool` checks the rendered rules and fires them on made-up series | `nimble testAlerts` | helm, promtool, PyYAML |
+| 51 tests in 6 programs, JUnit XML in `build/test-results/` (it builds the binary and runs the try-it of the README too) | `nimble test` | Nim, nimble, python3 |
+| fake-cluster run (the try-it of the README); `--junit FILE` also writes JUnit XML | `nimble buildPinner && python3 tests/e2e/run.py` | python3 |
+| alert rules: `promtool` checks the rendered rules and fires them on made-up series; a missing tool stops the run with exit code 2 and names it | `nimble testAlerts` (`python3 tests/alerts/run.py`) | helm, promtool, PyYAML |
 | chart | `helm lint helm/imagepin --set clusterName=x --set harbor.apiUrl=https://h/api/v2.0` | helm |
 
 The unit tests put fakes behind the `Requester` type (`tests/fakes.nim`): a Kubernetes API and a Harbor in memory. A test program writes one XML file in the JUnit format; read the XML, not the console, to decide whether a run was good. The exit code is the verdict too, and a missing or unclosed XML file is a failure.
@@ -15,7 +15,7 @@ The unit tests put fakes behind the `Requester` type (`tests/fakes.nim`): a Kube
 
 A new setting, metric or alert needs its line in [reference.md](reference.md) (and [troubleshooting.md](troubleshooting.md) for an alert) in the same change.
 
-Ports that the e2e script chooses are below 32768, the start of the kernel's own range.
+The scripts in `tests/` are Python (no bash). Ports that the e2e script chooses are below 32768, the start of the kernel's own range.
 
 ## CI
 
@@ -24,7 +24,7 @@ Ports that the e2e script chooses are below 32768, the start of the kernel's own
 | Job | Does |
 |---|---|
 | `test` | on Nim 2.4.2 and on 2.2.12 (the floor), in `ghcr.io/zystem/nim` images (from [nim-alpine](https://github.com/zystem/nim-alpine), pinned by digest; the Dockerfile builds with the 2.4.2 one): `nimble test`, then `tools/junit_check.py`, which reads the XML and fails on a missing or unclosed result file; the XML is kept as an artifact |
-| `chart` | `helm lint`, and the rule tests of the alerts with promtool 3.13.6 (downloaded, and checked against a pinned sha256) |
+| `chart` | `helm lint`, and the rule tests of the alerts (`tests/alerts/run.py`, results read from its XML) with promtool 3.13.6 (downloaded, and checked against a pinned sha256) |
 | `image` | `docker build`, and the image must stop with exit code 2 when it starts without settings |
 
 `scorecard.yml` runs the OpenSSF Scorecard. The actions are pinned by commit.

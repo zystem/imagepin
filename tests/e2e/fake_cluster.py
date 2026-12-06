@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A fake Kubernetes API and a fake Harbor on one port, for tests/e2e/run.sh.
+"""A fake Kubernetes API and a fake Harbor on one port, for tests/e2e/run.py.
 Standard library only. GET /_state returns the tags of every artifact."""
 import json, sys, urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer

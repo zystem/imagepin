@@ -3,6 +3,7 @@
 
 import unittest2
 import std/[os, strutils, sets]
+import kubeclient
 
 const Root = currentSourcePath().parentDir.parentDir
 
@@ -22,6 +23,17 @@ proc literalsOf(text, startsWith: string): HashSet[string] =
       result.incl lit
     i = b + 1
 
+proc kubeclientMessage(): string =
+  ## what inClusterConfig says outside a cluster: imagepin prints it
+  let saved = getEnv("KUBERNETES_SERVICE_HOST")
+  delEnv("KUBERNETES_SERVICE_HOST")
+  defer:
+    if saved.len > 0: putEnv("KUBERNETES_SERVICE_HOST", saved)
+  try:
+    discard inClusterConfig()
+  except KubeError as e:
+    return e.msg
+
 suite "docs":
   let reference = read("docs/reference.md")
   let troubleshooting = read("docs/troubleshooting.md")
@@ -34,6 +46,9 @@ suite "docs":
         for n in literalsOf(line, ""):
           if n.len > 3 and n == n.toUpperAscii():
             names.incl n
+    # read inside kubeclient (`inClusterConfig`), not in imagepin.nim
+    names.incl "KUBERNETES_SERVICE_HOST"
+    names.incl "KUBERNETES_SERVICE_PORT"
     check names.len >= 20
     for n in names:
       checkpoint n
@@ -71,4 +86,5 @@ suite "docs":
         "dry run: would add tag"]:
       checkpoint fragment
       check fragment in troubleshooting
-      check fragment in (read("src/imagepin.nim") & read("src/imagepin/pinner.nim"))
+      check fragment in (read("src/imagepin.nim") & read("src/imagepin/pinner.nim") &
+        kubeclientMessage())

@@ -2,9 +2,9 @@
 ## templates of the workloads, because a CronJob has no Pod between two runs
 ## and a Deployment scaled to zero has none at all.
 
-import std/[httpclient, strutils, uri, tables]
+import std/[strutils, tables]
 import yyjson
-import ./httpx
+import kubeclient
 
 type
   Source* = enum
@@ -29,16 +29,14 @@ type
     error*: string
 
 const
-  PageSize = 200
-  ## the path of the list, and the JSON path of the Pod spec inside an object
-  sourcePath*: array[Source, string] = [
-    sPods: "/api/v1/pods",
-    sDeployments: "/apis/apps/v1/deployments",
-    sStatefulSets: "/apis/apps/v1/statefulsets",
-    sDaemonSets: "/apis/apps/v1/daemonsets",
-    sReplicaSets: "/apis/apps/v1/replicasets",
-    sJobs: "/apis/batch/v1/jobs",
-    sCronJobs: "/apis/batch/v1/cronjobs"]
+  ## the resource of each source; the Pod spec is at a different place in each
+  sourceResource*: array[Source, Resource] = [
+    sPods: Pods, sDeployments: Deployments, sStatefulSets: StatefulSets,
+    sDaemonSets: DaemonSets, sReplicaSets: ReplicaSets, sJobs: Jobs,
+    sCronJobs: CronJobs]
+
+func sourcePath*(source: Source): string =
+  collectionPath(sourceResource[source])
 
 proc parseSources*(csv: string): seq[Source] =
   ## "all" or a comma list of the names above. Raises ValueError.
@@ -92,38 +90,14 @@ proc imagesOfObject*(obj: JsonVal; source: Source): seq[ImageUse] =
   for field in ["containers", "initContainers", "ephemeralContainers"]:
     addContainers(spec, field, ids, source, where, result)
 
-proc listSource*(get: Requester; apiBase: string; source: Source;
-    uses: var seq[ImageUse]): SourceResult =
+proc listSource*(client: Client; source: Source; uses: var seq[ImageUse]): SourceResult =
   ## Reads every page of the list. On an error `uses` keeps what was read
   ## before it: the caller must not trust it as complete (`ok` is false).
   result.source = source
-  var cont = ""
-  while true:
-    var url = apiBase & sourcePath[source] & "?limit=" & $PageSize
-    if cont.len > 0:
-      url &= "&continue=" & encodeUrl(cont)
-    var resp: HttpResult
-    try:
-      resp = get(HttpGet, url, "")
-    except CatchableError as e:
-      result.error = e.msg
-      return
-    if resp.code != 200:
-      result.error = "HTTP " & $resp.code & " for " & sourcePath[source]
-      return
-    try:
-      var doc = readJson(resp.body)
-      defer: doc.close()
-      let root = doc.root()
-      let items = root["items"]
-      if items.isArray:
-        for obj in items.items:
-          inc result.objects
-          uses.add imagesOfObject(obj, source)
-      cont = root["metadata"].getStr("continue")
-    except CatchableError as e:
-      result.error = "bad JSON from " & sourcePath[source] & ": " & e.msg
-      return
-    if cont.len == 0:
-      result.ok = true
-      return
+  var found: seq[ImageUse]   # a closure cannot capture the `var` parameter
+  let res = client.listAll(sourceResource[source],
+    proc(obj: JsonVal) = found.add imagesOfObject(obj, source))
+  uses.add found
+  result.ok = res.ok
+  result.objects = res.objects
+  result.error = res.error

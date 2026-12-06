@@ -1,6 +1,7 @@
 import unittest2
 import std/[sequtils, strutils, tables]
 import yyjson
+import kubeclient
 import ../src/imagepin/kube
 import fakes
 
@@ -57,7 +58,7 @@ suite "listing":
       listJson(@[podJson("n", "a", @[("h/a/x:1", "")])], next = "1"),
       listJson(@[podJson("n", "b", @[("h/a/y:1", "")])])]
     var uses: seq[ImageUse]
-    let r = listSource(k.requester(), "https://kube.test", sPods, uses)
+    let r = listSource(newClient("https://kube.test", k.requester()), sPods, uses)
     check r.ok
     check r.objects == 2
     check uses.mapIt(it.image) == @["h/a/x:1", "h/a/y:1"]
@@ -69,7 +70,7 @@ suite "listing":
     let k = newFakeKube()
     k.failCode[sCronJobs] = 403
     var uses: seq[ImageUse]
-    let r = listSource(k.requester(), "https://kube.test", sCronJobs, uses)
+    let r = listSource(newClient("https://kube.test", k.requester()), sCronJobs, uses)
     check not r.ok
     check "403" in r.error
 
@@ -77,6 +78,6 @@ suite "listing":
     let k = newFakeKube()
     k.pages[sPods] = @["not json"]
     var uses: seq[ImageUse]
-    let r = listSource(k.requester(), "https://kube.test", sPods, uses)
+    let r = listSource(newClient("https://kube.test", k.requester()), sPods, uses)
     check not r.ok
     check "bad JSON" in r.error

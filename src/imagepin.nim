@@ -1,9 +1,7 @@
 import std/[os, strutils, times, uri]
 import promlite
+import kubeclient
 import imagepin/[httpx, kube, pinner, imageref, log]
-
-const
-  SaDir = "/var/run/secrets/kubernetes.io/serviceaccount"
 
 proc envInt(name: string; default: int): int =
   let v = getEnv(name, $default)
@@ -28,13 +26,14 @@ proc hostOf(url: string): string =
 var
   cfg: Config
   state: PinnerState
-  kubeReq, harborReq: Requester
+  kubeApi: Client
+  harborReq: Requester
 
 proc collect(m: var MetricsBuilder) {.gcsafe.} =
   {.cast(gcsafe).}:
     let started = epochTime()
     logInfo("cycle start")
-    var stats = runCycle(cfg, kubeReq, harborReq, state, started)
+    var stats = runCycle(cfg, kubeApi, harborReq, state, started)
     finishCycle(state, stats, epochTime())
     logInfo("cycle done: in use=" & $stats.imagesInUse & " pinned=" & $stats.pinned &
       " created=" & $stats.created & " missing=" & $stats.missing.len &
@@ -65,22 +64,24 @@ proc main() =
   cfg.sweepIntervalSeconds = envInt("SWEEP_INTERVAL_SECONDS", 3600)
   cfg.sweepProjects = csv("SWEEP_PROJECTS")
 
-  let host = getEnv("KUBERNETES_SERVICE_HOST")
-  cfg.kubeApi = getEnv("KUBE_API_URL").strip(chars = {'/'})   # for development
-  if cfg.kubeApi.len == 0:
-    if host.len == 0:
-      stderr.writeLine("KUBERNETES_SERVICE_HOST is not set: imagepin runs inside a cluster.")
-      quit(2)
-    let port = getEnv("KUBERNETES_SERVICE_PORT", "443")
-    cfg.kubeApi = "https://" & (if ':' in host: "[" & host & "]" else: host) & ":" & port
   let timeoutMs = envInt("HTTP_TIMEOUT_SECONDS", 30) * 1000
-  let dev = existsEnv("KUBE_API_URL")
+  let devUrl = getEnv("KUBE_API_URL").strip(chars = {'/'})
   try:
-    kubeReq = newKubeRequester(
-      getEnv("KUBE_TOKEN_FILE", if dev: "" else: SaDir / "token"),
-      getEnv("KUBE_CA_FILE", if dev: "" else: SaDir / "ca.crt"), timeoutMs)
+    var kcfg: ClusterConfig
+    if devUrl.len > 0:   # development: kubectl proxy or a fake server
+      kcfg = devConfig(devUrl, getEnv("KUBE_TOKEN_FILE"))
+      kcfg.caFile = getEnv("KUBE_CA_FILE")
+    else:
+      kcfg = inClusterConfig()
+      kcfg.tokenFile = getEnv("KUBE_TOKEN_FILE", kcfg.tokenFile)
+      kcfg.caFile = getEnv("KUBE_CA_FILE", kcfg.caFile)
+    kcfg.timeoutMs = timeoutMs
+    kubeApi = newClient(kcfg)
     harborReq = newHarborRequester(getEnv("HARBOR_USERNAME"), getEnv("HARBOR_PASSWORD"),
       getEnv("HARBOR_CA_FILE"), timeoutMs)
+  except KubeError as e:
+    stderr.writeLine(e.msg & ". imagepin runs inside a cluster.")
+    quit(2)
   except CatchableError as e:
     stderr.writeLine("cannot set up TLS (check KUBE_CA_FILE and HARBOR_CA_FILE): " & e.msg)
     quit(2)

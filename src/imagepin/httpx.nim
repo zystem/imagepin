@@ -1,14 +1,13 @@
-## HTTP transport. The rest of the program only sees `Requester`, so the tests
-## can put a fake in its place.
+## HTTP transport to Harbor. The rest of the program only sees `Requester`
+## (the `Transport` of kubeclient), so the tests can put a fake in its place.
+## The Kubernetes side is in kubeclient.
 
-import std/[httpclient, net, base64, strutils]
+import std/[httpclient, net, base64]
+import kubeclient/types
+export types
 
 type
-  HttpResult* = object
-    code*: int
-    body*: string
-
-  Requester* = proc(meth: HttpMethod; url, body: string): HttpResult {.gcsafe.}
+  Requester* = Transport
 
 proc doRequest(client: HttpClient; meth: HttpMethod; url, body: string;
     headers: HttpHeaders): HttpResult =
@@ -42,24 +41,6 @@ proc newHarborRequester*(username, password, caFile: string;
         return doRequest(client, meth, url, body, h)
       except CatchableError:
         # The server may have closed an idle connection: connect again, once.
-        client.close()
-        client = newHttpClient(sslContext = ctx, timeout = timeoutMs)
-        return doRequest(client, meth, url, body, h)
-
-proc newKubeRequester*(tokenFile, caFile: string; timeoutMs: int): Requester =
-  ## The token is read again for every request: a bound token is rotated.
-  ## An empty `tokenFile` sends no token (for `kubectl proxy` in development).
-  let ctx = newTlsContext(caFile)
-  var client = newHttpClient(sslContext = ctx, timeout = timeoutMs)
-  result = proc(meth: HttpMethod; url, body: string): HttpResult {.gcsafe.} =
-    {.cast(gcsafe).}:
-      var h = newHttpHeaders()
-      h["Accept"] = "application/json"
-      if tokenFile.len > 0:
-        h["Authorization"] = "Bearer " & readFile(tokenFile).strip()
-      try:
-        return doRequest(client, meth, url, body, h)
-      except CatchableError:
         client.close()
         client = newHttpClient(sslContext = ctx, timeout = timeoutMs)
         return doRequest(client, meth, url, body, h)

@@ -3,12 +3,12 @@
 
 import std/[strutils, tables, sets, algorithm]
 import promlite
+import kubeclient
 import ./[httpx, imageref, kube, harbor, log]
 
 type
   Config* = object
     cluster*: string
-    kubeApi*: string             ## https://10.96.0.1:443
     harborApi*: string           ## https://harbor.example/api/v2.0
     harborHosts*: seq[string]    ## registry hosts that are this Harbor
     sources*: seq[Source]
@@ -119,13 +119,13 @@ proc sweep(cfg: Config; harborReq: Requester; state: var PinnerState; now: float
     state.lastWanted.del key
   state.lastSweep = now
 
-proc runCycle*(cfg: Config; kubeReq, harborReq: Requester; state: var PinnerState;
+proc runCycle*(cfg: Config; kube: Client; harborReq: Requester; state: var PinnerState;
     now: float): CycleStats =
   result.startedAt = now
   # 1. the images of the cluster
   var uses: seq[ImageUse]
   for source in cfg.sources:
-    let r = listSource(kubeReq, cfg.kubeApi, source, uses)
+    let r = listSource(kube, source, uses)
     result.sources.add r
     if r.source == sPods:
       result.pods = r.objects

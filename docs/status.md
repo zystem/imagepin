@@ -14,6 +14,18 @@ Machine: a Linux workstation (kernel 6.8), Nim 2.4.0 (the Docker build uses Nim 
 | `helm lint`, `helm template` | pass |
 | `docker build` of the `Dockerfile` (Nim 2.2.4 on Alpine), start of the image without settings | image 9.75 MB; it exits with code 2 and the message for the missing setting |
 
+## Run on 2026-12-06 after the move to nim-kubeclient 0.1.0
+
+The Kubernetes calls now come from [nim-kubeclient](https://github.com/zystem/nim-kubeclient) (tag `v0.1.0`).
+
+| What | Result |
+|---|---|
+| `nimble test` again, 51 tests, `build/test-results/` cleared first | pass; the README try-it (the real binary against the fake cluster) is one of them |
+| `docker build` with the dependency fetched from the tag | works; nimble warns "underspecified version" for `#v0.1.0` (a tag, not a version range) |
+| the image without settings, and with `CLUSTER_NAME` and `HARBOR_API_URL` but outside a cluster | exit code 2 and the message of the missing setting each time |
+
+Not run after the move: `tests/e2e/run.sh` on its own (only through the README test), `nimble testAlerts`, `helm lint`. The chart did not change.
+
 ## Not run
 
 | What | Why it matters |

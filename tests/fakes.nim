@@ -20,7 +20,7 @@ proc requester*(k: FakeKube): Requester =
       k.requests.add url
       let path = url.split('?')[0].replace("https://kube.test", "")
       for source in Source:
-        if sourcePath[source] != path:
+        if sourcePath(source) != path:
           continue
         if source in k.failCode:
           return HttpResult(code: k.failCode[source], body: "{}")

@@ -1,3 +1,4 @@
+import kubeclient
 import unittest2
 import std/[strutils, tables, sequtils]
 import ../src/imagepin/[pinner, kube, httpx, imageref]
@@ -8,7 +9,7 @@ const
   Cluster = "prod-1"
 
 proc config(): Config =
-  Config(cluster: Cluster, kubeApi: "https://kube.test", harborApi: HarborApi,
+  Config(cluster: Cluster, harborApi: HarborApi,
     harborHosts: @["harbor.test"], sources: parseSources("all"),
     unpinAfterSeconds: 7 * 24 * 3600, sweepIntervalSeconds: 3600)
 
@@ -16,7 +17,7 @@ proc pin(n: int): string = pinTagName(Cluster, digestOf(n))
 
 proc run(cfg: Config; k: FakeKube; h: FakeHarbor; state: var PinnerState;
     now: float): CycleStats =
-  runCycle(cfg, k.requester(), h.requester(), state, now)
+  runCycle(cfg, newClient("https://kube.test", k.requester()), h.requester(), state, now)
 
 suite "pinning":
   test "a running Pod is pinned by the digest of its status":

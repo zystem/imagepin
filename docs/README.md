@@ -1,0 +1,14 @@
+# Documents
+
+| Page | Kind | For |
+|---|---|---|
+| [../README.md](../README.md) | tutorial (try-it) and overview | first contact |
+| [how-it-works.md](how-it-works.md) | explanation | why a pin looks like it does, when a pin is removed |
+| [install.md](install.md) | how-to | put imagepin in a cluster |
+| [harbor-setup.md](harbor-setup.md) | how-to | the robot account and the retention rule |
+| [production-checklist.md](production-checklist.md) | how-to (checklist) | before you rely on it |
+| [reference.md](reference.md) | reference | settings, tag format, RBAC, metrics, alerts |
+| [troubleshooting.md](troubleshooting.md) | how-to (by message) | a log line or an alert fired |
+| [faq.md](faq.md) | explanation (short answers) | questions that come up |
+| [status.md](status.md) | reference | what was run, on what, and when |
+| [testing.md](testing.md) | how-to | run and extend the tests |

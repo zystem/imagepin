@@ -1,0 +1,109 @@
+# One instance per cluster is enough; two would only do the same work twice.
+replicaCount: 1
+
+image:
+  repository: ghcr.io/zystem/imagepin
+  pullPolicy: IfNotPresent
+  tag: ""
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+podAnnotations: {}
+podLabels: {}
+
+# Required. The name of this cluster: it is part of the tag that is put on
+# every image ("imagepin-<clusterName>-<12 hex of the digest>"). Lower case
+# letters, digits, "." and "-", 40 characters at most. Do not change it later:
+# the pins that carry the old name would stay in Harbor for ever.
+clusterName: ""
+
+harbor:
+  # Required. https://harbor.example/api/v2.0
+  apiUrl: ""
+  # The registry hosts that are this Harbor, as they appear in image names.
+  # Empty: the host of apiUrl.
+  registryHosts: []
+  # A robot account that may list repositories, read artifacts, create tags
+  # and delete tags. Give either existingSecret (keys HARBOR_USERNAME and
+  # HARBOR_PASSWORD) or the two values below.
+  existingSecret: ""
+  username: ""
+  password: ""
+  # PEM file of the CA of Harbor, when it is not in the system store. The file
+  # must be in the container: mount it with extraVolumes.
+  caFile: ""
+
+# Which objects are read: "all" or a comma list of
+# pods,deployments,statefulsets,daemonsets,replicasets,jobs,cronjobs
+sources: all
+
+# true: read everything and log what would be written, write nothing.
+dryRun: false
+
+# How often the cluster is read, and Harbor written.
+refreshIntervalSeconds: 300
+
+# How long an image may be out of use before its pin is removed. 0 = pins
+# are never removed.
+unpinAfterSeconds: 604800
+# How often Harbor is scanned for pins that are no longer wanted.
+sweepIntervalSeconds: 3600
+# Projects to scan besides those of the images that run now.
+sweepProjects: []
+
+extraEnv: {}
+extraVolumes: []
+extraVolumeMounts: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podSecurityContext:
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  runAsUser: 65534
+  runAsGroup: 65534
+  capabilities:
+    drop:
+      - ALL
+
+resources:
+  limits:
+    cpu: 200m
+    memory: 192Mi
+  requests:
+    cpu: 50m
+    memory: 96Mi
+
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: metrics
+readinessProbe:
+  httpGet:
+    path: /healthz
+    port: metrics
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+podMonitor:
+  enabled: true
+  labels: {}
+  scrapeTimeout: "30s"
+  scrapeInterval: "60s"
+
+prometheusRule:
+  enabled: true
+  labels: {}
+  # Extra labels of every alert, for example a team.
+  alertLabels: {}

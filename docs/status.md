@@ -39,6 +39,13 @@ A real Kubernetes API server: k3s v1.31.4 in a Docker container on the workstati
 | A Deployment and its Pod deleted | its pin was removed after the grace time; the pins of the zero-replica Deployment and of the CronJob stayed |
 | A CA file of another authority | `certificate verify failed` for every source, nothing removed |
 
+## Run on 2026-12-06 for the GitHub workflow
+
+The steps of `ci.yml` were run by hand: the `test` job in both of its images, `ghcr.io/zystem/nim` 2.4.2 and 2.2.12 (from nim-alpine, pinned by digest), the `chart` job with promtool 3.13.6 and the `image` check. The workflow itself has not run on GitHub yet. A first try in the official `nimlang/nim:2.2.4-alpine` (that tag holds Nim 2.2.6) found a fault that Nim 2.4 on the workstation hid:
+
+- On Nim 2.2.6, `std/net` `send` loops for ever when it writes the body of a request to a connection that the server has closed (fixed in 2.4). imagepin kept one connection to Harbor, so a Harbor proxy that closes it (an idle time, a request limit) would have hung a cycle at the POST of a tag. `t_readme` failed for this reason: the fake server closes after every answer. The Harbor transport now uses a connection for every request; the same change is in nim-kubeclient 0.1.1.
+- imagepin now requires nim-kubeclient `v0.2.0` (the tag; it holds the same fix since 0.1.1). With the tag fetched from GitHub: 51 tests, 0 failures on Nim 2.4.2 and on 2.2.12; `tests/alerts/run.sh` with promtool 3.13.6 passes; the image built from the 2.4.2 base is 9.8 MB and stops with exit code 2 without settings.
+
 ## Not run
 
 | What | Why it matters |

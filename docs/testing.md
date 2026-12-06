@@ -16,3 +16,15 @@ The unit tests put fakes behind the `Requester` type (`tests/fakes.nim`): a Kube
 A new setting, metric or alert needs its line in [reference.md](reference.md) (and [troubleshooting.md](troubleshooting.md) for an alert) in the same change.
 
 Ports that the e2e script chooses are below 32768, the start of the kernel's own range.
+
+## CI
+
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request, with a time limit of 15 minutes per job:
+
+| Job | Does |
+|---|---|
+| `test` | on Nim 2.4.2 and on 2.2.12 (the floor), in `ghcr.io/zystem/nim` images (from [nim-alpine](https://github.com/zystem/nim-alpine), pinned by digest; the Dockerfile builds with the 2.4.2 one): `nimble test`, then `tools/junit_check.py`, which reads the XML and fails on a missing or unclosed result file; the XML is kept as an artifact |
+| `chart` | `helm lint`, and the rule tests of the alerts with promtool 3.13.6 (downloaded, and checked against a pinned sha256) |
+| `image` | `docker build`, and the image must stop with exit code 2 when it starts without settings |
+
+`scorecard.yml` runs the OpenSSF Scorecard. The actions are pinned by commit.

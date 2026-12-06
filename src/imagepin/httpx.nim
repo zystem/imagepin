@@ -22,8 +22,11 @@ proc newTlsContext(caFile: string): SslContext =
 
 proc newHarborRequester*(username, password, caFile: string;
     timeoutMs: int): Requester =
+  ## Every request has a connection of its own. A connection that is kept
+  ## meets the idle time or the request limit of Harbor's proxy, and then
+  ## Nim 2.2's `std/net` `send` loops for ever when it writes the body of a
+  ## request (the tag to add) to the closed socket; fixed in Nim 2.4.
   let ctx = newTlsContext(caFile)
-  var client = newHttpClient(sslContext = ctx, timeout = timeoutMs)
   let auth =
     if username.len > 0 and password.len > 0:
       "Basic " & encode(username & ":" & password)
@@ -37,10 +40,12 @@ proc newHarborRequester*(username, password, caFile: string;
         h["Content-Type"] = "application/json"
       if auth.len > 0:
         h["Authorization"] = auth
-      try:
-        return doRequest(client, meth, url, body, h)
-      except CatchableError:
-        # The server may have closed an idle connection: connect again, once.
-        client.close()
-        client = newHttpClient(sslContext = ctx, timeout = timeoutMs)
-        return doRequest(client, meth, url, body, h)
+      for attempt in 1 .. 2:   # a failed request is sent once more
+        let client = newHttpClient(sslContext = ctx, timeout = timeoutMs)
+        try:
+          return doRequest(client, meth, url, body, h)
+        except CatchableError:
+          if attempt == 2:
+            raise
+        finally:
+          client.close()

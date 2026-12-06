@@ -1,4 +1,4 @@
-FROM nimlang/nim:2.2.4-alpine AS builder
+FROM ghcr.io/zystem/nim:2.4.2-alpine@sha256:cf5ea1b07d979a70b8dc0aec4481981bd345ddbc9306c3092d703e2e565f93d4 AS builder
 
 WORKDIR /src
 

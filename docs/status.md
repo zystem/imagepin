@@ -26,13 +26,26 @@ The Kubernetes calls now come from [nim-kubeclient](https://github.com/zystem/ni
 
 Not run after the move: `tests/e2e/run.sh` on its own (only through the README test), `nimble testAlerts`, `helm lint`. The chart did not change.
 
+## Run on 2026-12-06 against a real API server
+
+A real Kubernetes API server: k3s v1.31.4 in a Docker container on the workstation (TLS with the cluster's own CA, ServiceAccount tokens, RBAC). The binary ran on the host, not in a Pod, with `KUBE_API_URL`, `KUBE_TOKEN_FILE` and `KUBE_CA_FILE`. Harbor was still the fake one from `tests/e2e/fake_cluster.py` (plain HTTP). The cluster held 231 CronJobs, 2 Deployments (one scaled to zero) and 1 Pod that had not pulled its image.
+
+| What | Result |
+|---|---|
+| The ClusterRole of the chart (`helm template … -s templates/rbac.yaml`) | the token can list pods, deployments and cronjobs, and cannot list secrets, create pods or delete cronjobs (`kubectl auth can-i`) |
+| All 7 sources over TLS | all `imagepin_source_up` are 1; `imagepin_source_objects{kind="cronjobs"}` is 231, so the lists are read past the page size of 200 |
+| Pins | 3 created in the first cycle (the Pod, the CronJob and the zero-replica Deployment), 0 in the second; the Pod has no `imageID` yet, so its digest came from the tag |
+| The token file replaced by a token without rights while it ran | the next cycle logged the real `forbidden` messages of the API server, every `imagepin_source_up` went to 0, `sweep skipped`, `imagepin_last_success_timestamp_seconds` stayed, nothing was removed; with the good token back it went on |
+| A Deployment and its Pod deleted | its pin was removed after the grace time; the pins of the zero-replica Deployment and of the CronJob stayed |
+| A CA file of another authority | `certificate verify failed` for every source, nothing removed |
+
 ## Not run
 
 | What | Why it matters |
 |---|---|
 | **Against a real Harbor** | The Harbor calls follow the API v2.0 and the sibling project `harbor-vulnerabilities-exporter`, which shares the double encoding of repository names. Not checked on a real Harbor: that adding a tag to a multi-arch index works, what the answer is when a tag exists on another artifact, the `q=tags=~…` filter of the artifact list, and that a retention rule with the `always` template keeps a pinned image. |
-| **Against a real cluster** | The only cluster that was reachable by `kubectl` from this machine did not answer (timeout). The shape of the lists follows the Kubernetes API, and the tests use JSON written by hand. |
-| **TLS** to the API server and to Harbor | The code uses the OpenSSL context of Nim's standard library with a CA file. The runs above used plain HTTP. |
+| **Inside a real cluster** | Not run: imagepin as a Pod with the mounted ServiceAccount (`inClusterConfig` and the paths under `/var/run/secrets`), `helm install`, a token that the kubelet rotates (the test above only replaced the file), a continue token that expired (HTTP 410), a managed cluster of a cloud, and a busy cluster. The run above is on one node with a few hundred objects. |
+| **TLS to Harbor** | The API server side was run with TLS (above). Harbor was reached over plain HTTP only. |
 | `helm install`, the PodMonitor and the PrometheusRule in a running Prometheus Operator | rendered and checked with `promtool`, not applied |
 | **Behaviour of the retention** of a real Harbor on a pinned and on an unpinned image | the drill in the [production checklist](production-checklist.md) |
 | **A large cluster** | memory and time were not measured; lists are read 200 objects at a time |

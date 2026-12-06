@@ -1,5 +1,5 @@
 # promtool test rules: the alerts of the chart fire when they should, and not otherwise.
-# Rendered by tests/alerts/run.sh with release name "t", cluster "prod-1".
+# Rendered by tests/alerts/run.py with release name "t", cluster "prod-1".
 rule_files:
   - ../../build/alert-rules.yaml
 evaluation_interval: 1m

@@ -12,7 +12,7 @@ permissions:
 jobs:
   test:
     # Nim 2.4.2 is the stable one; 2.2.12 is the floor (`nim >= 2.2.0`). The images are ghcr.io/zystem/nim (github.com/zystem/nim-alpine),
-    # pinned by digest: the official nimlang/nim has no Alpine image after 2.2.6. t_readme runs tests/e2e/run.sh, which needs bash, curl and python3.
+    # pinned by digest: the official nimlang/nim has no Alpine image after 2.2.6. t_readme runs tests/e2e/run.py, which needs python3.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -27,7 +27,7 @@ jobs:
     name: test (Nim ${{ matrix.nim }})
     container: ${{ matrix.image }}
     steps:
-      - run: apk add --no-cache gcc musl-dev openssl-dev git bash curl python3
+      - run: apk add --no-cache gcc musl-dev openssl-dev git python3
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -59,7 +59,8 @@ jobs:
           echo "19b5624e7a7af7459131b8187264e2bc9a00babc5400b556c73134307985e7af  prometheus.tar.gz" | sha256sum -c -
           tar -xzf prometheus.tar.gz --strip-components=1 prometheus-3.13.6.linux-amd64/promtool
           echo "$PWD" >> "$GITHUB_PATH"
-      - run: tests/alerts/run.sh
+      - run: python3 -I tests/alerts/run.py --junit build/test-results/alerts.xml
+      - run: python3 -I tools/junit_check.py build/test-results alerts
 
   image:
     runs-on: ubuntu-latest

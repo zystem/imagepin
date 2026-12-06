@@ -30,4 +30,5 @@ task test, "Runs the tests and writes JUnit XML to build/test-results":
       " --out:build/" & t & " tests/" & t & ".nim --xml:build/test-results/" & t & ".xml"
 
 task testAlerts, "Renders the alert rules of the chart and runs promtool's rule tests (needs helm, promtool, PyYAML)":
-  exec "tests/alerts/run.sh"
+  mkDir "build/test-results"
+  exec "python3 -I tests/alerts/run.py --junit build/test-results/alerts.xml"

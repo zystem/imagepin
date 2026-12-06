@@ -1,0 +1,110 @@
+# imagepin
+
+imagepin puts a tag on every image that runs in a Kubernetes cluster, in Harbor, so that Harbor's tag retention does not delete it.
+
+## When to use it, and when not
+
+Use it when Harbor retention policies delete images by age or by count, and some of the images that your cluster runs are old: a CronJob that runs once a month, a Deployment scaled to zero, a rollback target, a Pod that restarts on a new node and pulls again.
+
+Do not use it when:
+
+- Harbor does not delete anything (no retention policy): there is nothing to protect.
+- You want to protect images that no workload names (for example "the last good release"): imagepin only knows what the cluster uses. Pin those by hand.
+- The cluster pulls from a registry that is not Harbor: imagepin skips those images (it counts them).
+
+## The parts
+
+```
+ Kubernetes API                     imagepin                        Harbor
+ ┌──────────────┐  list (read only) ┌─────────────┐  GET artifact   ┌───────────────┐
+ │ Pods         │ ────────────────► │ every 5 min │ ──────────────► │ project/repo  │
+ │ Deployments  │                   │             │  POST tag       │  digest ← tag │
+ │ StatefulSets │                   │ /metrics ◄──┼── Prometheus    │  imagepin-    │
+ │ DaemonSets   │                   │ /healthz    │  DELETE tag     │  <cluster>-…  │
+ │ ReplicaSets  │                   └─────────────┘  (after a week) └───────┬───────┘
+ │ Jobs         │                                                           │
+ │ CronJobs     │                          retention rule: keep  imagepin-* ┘
+ └──────────────┘
+```
+
+Pods show what runs now. The templates of the other kinds show what will run: a CronJob has no Pod between two runs, and a Deployment scaled to zero has none at all.
+
+## Try it in a minute
+
+You need Nim 2.2 or later, `nimble`, `python3` and `curl`. No cluster, no Harbor: the try-it runs the real program against a small fake Kubernetes API and a fake Harbor that start on `127.0.0.1`.
+
+```bash
+nimble install -y --depsOnly
+```
+
+```bash
+nimble buildPinner
+```
+
+```bash
+tests/e2e/run.sh
+```
+
+It prints what it checked (the output below is complete; the run takes about three seconds):
+
+<!-- tryit-output -->
+```
+ok   Pod image is pinned
+ok   CronJob image is pinned
+ok   scaled-to-zero Deployment image is pinned
+ok   pin of an unused image is removed after the grace time
+ok   the original tags are kept
+ok   a foreign image is counted, not pinned
+ok   three pins
+ok   pins created once, not every cycle
+ok   one pin removed
+ok   nothing is missing
+ok   all sources up
+ok   a success was recorded
+```
+<!-- /tryit-output -->
+
+In that run the fake cluster has one Pod, one Deployment scaled to zero and one CronJob, and the fake Harbor has a fourth image that carries an old pin of this cluster. imagepin tags the three images that the cluster uses, and removes the old pin after one second (`UNPIN_AFTER_SECONDS=1` in the script).
+
+Next: [how it works](docs/how-it-works.md), then [install it in a cluster](docs/install.md).
+
+## Ways to install
+
+| Way | Use for | Page |
+|---|---|---|
+| `tests/e2e/run.sh` | trying it, tests | this page |
+| Helm chart `helm/imagepin` | a cluster (test or production) | [install](docs/install.md) |
+| The binary (`nimble buildPinner`, `build/imagepin`) | development; it needs a cluster to read, or `KUBE_API_URL` for a proxy | [reference](docs/reference.md) |
+| The `Dockerfile` | building the image that the chart runs | [install](docs/install.md) |
+
+## Words used here
+
+| Word | Meaning |
+|---|---|
+| pin | a tag `imagepin-<cluster>-<12 hex>` on one artifact in Harbor |
+| cycle | one read of the cluster and one round of pinning (every `REFRESH_INTERVAL_SECONDS`) |
+| sweep | a scan of Harbor for pins that no image needs; it runs at most every `SWEEP_INTERVAL_SECONDS` |
+| grace time | how long a pin stays after its image left the cluster (`UNPIN_AFTER_SECONDS`) |
+| source | one kind of Kubernetes object that is read: pods, deployments, … |
+| artifact | what Harbor stores under a digest: an image or a multi-arch index |
+
+## The other documents
+
+| You want to | Read |
+|---|---|
+| know why it works this way | [how it works](docs/how-it-works.md) |
+| install it | [install](docs/install.md), [Harbor setup](docs/harbor-setup.md), [production checklist](docs/production-checklist.md) |
+| look a setting, metric or alert up | [reference](docs/reference.md) |
+| fix a problem | [troubleshooting](docs/troubleshooting.md), [FAQ](docs/faq.md) |
+| know what was tested | [status](docs/status.md) |
+| contribute | [testing](docs/testing.md) |
+
+All pages are listed, with their kind, in [docs/README.md](docs/README.md).
+
+## Status
+
+Version 0.1.0, not released. See [status](docs/status.md) for what was run and what was not. In short: unit tests and the fake-cluster run pass; it was not run against a real Harbor or a real cluster.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Third-party notices: [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).

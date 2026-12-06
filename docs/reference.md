@@ -1,0 +1,95 @@
+# Reference
+
+_Kind: reference._ All settings are environment variables. Every one needs a restart of the Pod to change (the chart restarts the Pod when the Secret changes; for other values `helm upgrade` rolls the Deployment).
+
+## Settings
+
+| Variable | Required | Default | Meaning |
+|---|---|---|---|
+| `CLUSTER_NAME` | yes | none | Name of the cluster; part of the pin tag. Lower case letters, digits, `.`, `-`; 40 characters at most. **Dangerous to change**: the pins with the old name stay in Harbor. |
+| `HARBOR_API_URL` | yes | none | `https://harbor.example/api/v2.0` |
+| `HARBOR_USERNAME` | for writing | empty | Robot account name. Empty means no authentication, and writes fail. |
+| `HARBOR_PASSWORD` | for writing | empty | Robot account secret. |
+| `HARBOR_CA_FILE` | no | empty (system store) | PEM file with the CA of Harbor. |
+| `HARBOR_REGISTRY_HOSTS` | no | host of `HARBOR_API_URL` | Comma list of the hosts (with the port, if any) that name this Harbor in image references. |
+| `SOURCES` | no | `all` | `all`, or a comma list of `pods,deployments,statefulsets,daemonsets,replicasets,jobs,cronjobs`. A smaller list pins less and never removes a pin of a kind that is not read, while it is incomplete: see the sweep rules in [how it works](how-it-works.md). |
+| `DRY_RUN` | no | `false` | `1`, `true` or `yes`: nothing is written to Harbor. |
+| `REFRESH_INTERVAL_SECONDS` | no | `300` | Time between cycles. |
+| `UNPIN_AFTER_SECONDS` | no | `604800` (7 days) | Grace time of a pin whose image left the cluster. `0`: pins are never removed. **Dangerous when small**: a short value removes the pin of an image that a CronJob needs next month. Keep it longer than the longest time between two runs of anything. |
+| `SWEEP_INTERVAL_SECONDS` | no | `3600` | Time between scans for old pins. |
+| `SWEEP_PROJECTS` | no | empty | Comma list of Harbor projects to scan besides those of the images in use now (and those that this process has seen). Needed to clean up after a project left the cluster completely, and after a restart. |
+| `HTTP_TIMEOUT_SECONDS` | no | `30` | Timeout of one HTTP request. |
+| `EXPORTER_PORT` | no | `9090` | Port of `/metrics` and `/healthz`. |
+| `BIND_ADDRESS` | no | `0.0.0.0` | Address of the same. |
+| `PROM_LITE_DATA_DIR` | no | `/data` | Directory for the metrics file; must be writable. |
+| `KUBERNETES_SERVICE_HOST` | in a cluster | set by Kubernetes | Address of the API server. |
+| `KUBERNETES_SERVICE_PORT` | no | `443` | Port of the API server. |
+| `KUBE_API_URL` | no | empty | Development: the URL of the API (for example `kubectl proxy`, or the fake cluster of the tests). Then no token and no CA are used unless `KUBE_TOKEN_FILE` and `KUBE_CA_FILE` are set. |
+| `KUBE_TOKEN_FILE` | no | `/var/run/secrets/kubernetes.io/serviceaccount/token` | Read again at every request (the token rotates). |
+| `KUBE_CA_FILE` | no | `/var/run/secrets/kubernetes.io/serviceaccount/ca.crt` | CA of the API server. |
+
+## Exit codes
+
+`2`: a setting is missing or wrong (the message says which). The server runs until it is stopped otherwise.
+
+## The pin tag
+
+`imagepin-<CLUSTER_NAME>-<first 12 hex characters of the sha256 digest>`, for example `imagepin-prod-1-0123456789ab`. A Harbor tag is 128 characters at most; the cluster name part is limited to 40.
+
+## Rights in Kubernetes
+
+`list` on `pods` (core), on `deployments`, `statefulsets`, `daemonsets`, `replicasets` (apps) and on `jobs`, `cronjobs` (batch), cluster wide. Nothing else, and no write.
+
+## Endpoints
+
+| Path | Meaning |
+|---|---|
+| `/metrics` | Prometheus text format; the last finished cycle, served from a file |
+| `/healthz` | liveness and readiness |
+
+## Metrics
+
+| Metric | Type | Labels | Meaning |
+|---|---|---|---|
+| `imagepin_info` | gauge | `cluster`, `dry_run` | always 1; says which cluster this is |
+| `imagepin_cycles_total` | gauge | | cycles since the start |
+| `imagepin_last_success_timestamp_seconds` | gauge | | end of the last cycle that read the whole cluster and had no failed image; `0` if none yet |
+| `imagepin_cycle_duration_seconds` | gauge | | duration of the last cycle |
+| `imagepin_images_in_use` | gauge | | distinct image references in the cluster, any registry |
+| `imagepin_images_foreign` | gauge | | references of other registries (skipped) |
+| `imagepin_images_unparseable` | gauge | | references that are not valid, or have no project |
+| `imagepin_images_pinned` | gauge | | images of this Harbor that carry a pin after the cycle |
+| `imagepin_images_missing` | gauge | | images in use that Harbor does not have |
+| `imagepin_image_missing` | gauge | `project`, `repository`, `reference` | one per missing image; 1 |
+| `imagepin_images_failed` | gauge | | images that could not be read or tagged in the cycle |
+| `imagepin_pins_would_create` | gauge | | dry run only: pins that would be added |
+| `imagepin_pins_would_remove` | gauge | | dry run only: pins that would be removed |
+| `imagepin_pins_stale` | gauge | | pins that no image needs, found by the last sweep |
+| `imagepin_pins_created_total` | counter | | pins added since the start |
+| `imagepin_pins_removed_total` | counter | | pins removed since the start |
+| `imagepin_sweep_errors` | gauge | | errors in the last sweep |
+| `imagepin_sweep_last_timestamp_seconds` | gauge | | start of the last sweep; `0` if none |
+| `imagepin_dry_run` | gauge | | 1 in dry run |
+| `imagepin_source_up` | gauge | `kind` | 1 when the list of this kind was read to the end |
+| `imagepin_source_objects` | gauge | `kind` | objects read of this kind |
+| `promlite_cache_ready` | gauge | | from the metrics library: a cycle has finished |
+| `promlite_last_refresh_timestamp_seconds` | gauge | | the same, time of the last finished cycle |
+| `promlite_refresh_failures_total` | counter | | cycles that ended with an exception |
+
+## Alerts
+
+All are in the chart (`prometheusRule.enabled`). `<n>` is the refresh interval.
+
+| Alert | Fires when | Severity | What to do |
+|---|---|---|---|
+| `ImagePinDown` | no `imagepin_info` of this cluster for 15 minutes | critical | [troubleshooting](troubleshooting.md#imagepindown) |
+| `ImagePinCycleStale` | last success older than 3 × `<n>` for 10 minutes | warning | [troubleshooting](troubleshooting.md#imagepincyclestale) |
+| `ImagePinImageMissing` | `imagepin_images_missing > 0` for 30 minutes | warning | [troubleshooting](troubleshooting.md#imagepinimagemissing) |
+| `ImagePinSourceIncomplete` | `imagepin_source_up == 0` for 15 minutes | warning | [troubleshooting](troubleshooting.md#imagepinsourceincomplete) |
+| `ImagePinWriteFailing` | `imagepin_images_failed > 0` for 30 minutes | warning | [troubleshooting](troubleshooting.md#imagepinwritefailing) |
+| `ImagePinSweepFailing` | `imagepin_sweep_errors > 0` for 2 hours | warning | [troubleshooting](troubleshooting.md#imagepinsweepfailing) |
+| `ImagePinDryRun` | `imagepin_dry_run == 1` for 24 hours | info | switch `dryRun` off |
+
+## Chart values
+
+See `helm/imagepin/values.yaml`; each value has a comment. Required: `clusterName`, `harbor.apiUrl`.

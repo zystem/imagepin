@@ -1,0 +1,104 @@
+# promtool test rules: the alerts of the chart fire when they should, and not otherwise.
+# Rendered by tests/alerts/run.sh with release name "t", cluster "prod-1".
+rule_files:
+  - ../../build/alert-rules.yaml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    name: images missing for 30 minutes fires, and carries the count
+    input_series:
+      - series: 'imagepin_images_missing{pod="t-imagepin-abc"}'
+        values: '0x10 2x60'
+      - series: 'imagepin_last_success_timestamp_seconds{pod="t-imagepin-abc"}'
+        values: '0+60x71'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ImagePinImageMissing
+        exp_alerts: []
+      - eval_time: 50m
+        alertname: ImagePinImageMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              pod: t-imagepin-abc
+            exp_annotations:
+              summary: "prod-1 runs images that Harbor does not have"
+              description: "2 image(s) in use are not in Harbor: retention has already removed them, or they were never pushed. See the metric imagepin_image_missing for the names. Push them again."
+
+  - interval: 1m
+    name: no complete cycle for a long time fires
+    input_series:
+      - series: 'imagepin_last_success_timestamp_seconds{pod="t-imagepin-abc"}'
+        values: '0x40'      # never succeeded
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ImagePinCycleStale
+        exp_alerts: []     # still within "for"
+      - eval_time: 30m
+        alertname: ImagePinCycleStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              pod: t-imagepin-abc
+            exp_annotations:
+              summary: "imagepin of prod-1 has no complete cycle for a long time"
+              description: "The last cycle that read the whole cluster and pinned every image ended 30m 0s ago (0 means never). See the log of t-imagepin."
+
+  - interval: 1m
+    name: a healthy pinner fires nothing
+    input_series:
+      - series: 'imagepin_info{cluster="prod-1",pod="t-imagepin-abc"}'
+        values: '1x120'
+      - series: 'imagepin_images_missing{pod="t-imagepin-abc"}'
+        values: '0x120'
+      - series: 'imagepin_images_failed{pod="t-imagepin-abc"}'
+        values: '0x120'
+      - series: 'imagepin_source_up{pod="t-imagepin-abc",kind="pods"}'
+        values: '1x120'
+      - series: 'imagepin_dry_run{pod="t-imagepin-abc"}'
+        values: '0x120'
+      - series: 'imagepin_last_success_timestamp_seconds{pod="t-imagepin-abc"}'
+        values: '0+60x120'
+    alert_rule_test:
+      - eval_time: 100m
+        alertname: ImagePinDown
+        exp_alerts: []
+      - eval_time: 100m
+        alertname: ImagePinCycleStale
+        exp_alerts: []
+      - eval_time: 100m
+        alertname: ImagePinSourceIncomplete
+        exp_alerts: []
+
+  - interval: 1m
+    name: no imagepin_info for 15 minutes fires ImagePinDown
+    input_series:
+      - series: 'up{job="x"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ImagePinDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              cluster: prod-1     # absent() keeps the labels of its matchers
+            exp_annotations:
+              summary: "imagepin of prod-1 is not reporting"
+              description: "No metrics from imagepin for 15 minutes. Images are not pinned and Harbor retention may delete images that the cluster runs."
+
+  - interval: 1m
+    name: a source that cannot be read fires ImagePinSourceIncomplete
+    input_series:
+      - series: 'imagepin_source_up{pod="t-imagepin-abc",kind="cronjobs"}'
+        values: '0x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ImagePinSourceIncomplete
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              pod: t-imagepin-abc
+              kind: cronjobs
+            exp_annotations:
+              summary: "imagepin of prod-1 cannot read cronjobs"
+              description: "The list of cronjobs fails. The images of that kind are not pinned, and old pins are not removed while a list is incomplete. Check the ClusterRole and the log."

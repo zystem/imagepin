@@ -1,0 +1,118 @@
+{{- if .Values.prometheusRule.enabled -}}
+{{- $cluster := .Values.clusterName -}}
+{{- $stale := mul (int .Values.refreshIntervalSeconds) 3 -}}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "imagepin.fullname" . }}
+  labels:
+    {{- include "imagepin.labels" . | nindent 4 }}
+    {{- with .Values.prometheusRule.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: imagepin
+      rules:
+        - alert: ImagePinDown
+          expr: absent(imagepin_info{cluster={{ $cluster | quote }}})
+          for: 15m
+          labels:
+            severity: critical
+            {{- with .Values.prometheusRule.alertLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "imagepin of {{ $cluster }} is not reporting"
+            description: >-
+              No metrics from imagepin for 15 minutes. Images are not pinned and
+              Harbor retention may delete images that the cluster runs.
+
+        - alert: ImagePinCycleStale
+          expr: >-
+            time() - imagepin_last_success_timestamp_seconds{pod=~"{{ include "imagepin.fullname" . }}-.*"} > {{ $stale }}
+          for: 10m
+          labels:
+            severity: warning
+            {{- with .Values.prometheusRule.alertLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "imagepin of {{ $cluster }} has no complete cycle for a long time"
+            description: >-
+              The last cycle that read the whole cluster and pinned every image
+              ended {{ "{{ $value | humanizeDuration }}" }} ago (0 means never). See the log of
+              {{ include "imagepin.fullname" . }}.
+
+        - alert: ImagePinImageMissing
+          expr: imagepin_images_missing{pod=~"{{ include "imagepin.fullname" . }}-.*"} > 0
+          for: 30m
+          labels:
+            severity: warning
+            {{- with .Values.prometheusRule.alertLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "{{ $cluster }} runs images that Harbor does not have"
+            description: >-
+              {{ "{{ $value }}" }} image(s) in use are not in Harbor: retention has already
+              removed them, or they were never pushed. See the metric
+              imagepin_image_missing for the names. Push them again.
+
+        - alert: ImagePinSourceIncomplete
+          expr: imagepin_source_up{pod=~"{{ include "imagepin.fullname" . }}-.*"} == 0
+          for: 15m
+          labels:
+            severity: warning
+            {{- with .Values.prometheusRule.alertLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "imagepin of {{ $cluster }} cannot read {{ "{{ $labels.kind }}" }}"
+            description: >-
+              The list of {{ "{{ $labels.kind }}" }} fails. The images of that kind are not
+              pinned, and old pins are not removed while a list is incomplete.
+              Check the ClusterRole and the log.
+
+        - alert: ImagePinWriteFailing
+          expr: imagepin_images_failed{pod=~"{{ include "imagepin.fullname" . }}-.*"} > 0
+          for: 30m
+          labels:
+            severity: warning
+            {{- with .Values.prometheusRule.alertLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "imagepin of {{ $cluster }} cannot pin {{ "{{ $value }}" }} image(s)"
+            description: >-
+              Harbor answers with an error when imagepin reads or tags an image.
+              Check the rights of the robot account (read artifact, create tag).
+
+        - alert: ImagePinSweepFailing
+          expr: imagepin_sweep_errors{pod=~"{{ include "imagepin.fullname" . }}-.*"} > 0
+          for: 2h
+          labels:
+            severity: warning
+            {{- with .Values.prometheusRule.alertLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "imagepin of {{ $cluster }} cannot clean up old pins"
+            description: >-
+              The scan or the removal of old pins fails ({{ "{{ $value }}" }} errors in the
+              last sweep). Old pins stay in Harbor until it works.
+
+        - alert: ImagePinDryRun
+          expr: imagepin_dry_run{pod=~"{{ include "imagepin.fullname" . }}-.*"} == 1
+          for: 24h
+          labels:
+            severity: info
+            {{- with .Values.prometheusRule.alertLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "imagepin of {{ $cluster }} is in dry run"
+            description: >-
+              Nothing is written to Harbor: retention is not held back. Set
+              dryRun to false.
+{{- end }}

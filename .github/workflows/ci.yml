@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # Nim 2.4.2 is the stable one; 2.2.12 is the floor (`nim >= 2.2.0`). The images are ghcr.io/zystem/nim (github.com/zystem/nim-alpine),
+    # pinned by digest: the official nimlang/nim has no Alpine image after 2.2.6. t_readme runs tests/e2e/run.sh, which needs bash, curl and python3.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        nim: ["2.4.2", "2.2.12"]
+        include:
+          - nim: "2.4.2"
+            image: ghcr.io/zystem/nim:2.4.2-alpine@sha256:cf5ea1b07d979a70b8dc0aec4481981bd345ddbc9306c3092d703e2e565f93d4
+          - nim: "2.2.12"
+            image: ghcr.io/zystem/nim:2.2.12-alpine@sha256:f5558330fc71a8dede2d500a09c6ab634e4e85a38bee9c078bb72d905b96305a
+    name: test (Nim ${{ matrix.nim }})
+    container: ${{ matrix.image }}
+    steps:
+      - run: apk add --no-cache gcc musl-dev openssl-dev git bash curl python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: nimble install --depsOnly -y
+      - run: nimble test
+      # the exit code is the first verdict; the XML is the second (a result file that is missing or not closed fails)
+      - run: python3 -I tools/junit_check.py build/test-results t_imageref t_kube t_harbor t_pinner t_docs t_readme
+      - run: python3 -I tools/test_junit_check.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-results-${{ matrix.nim }}
+          path: build/test-results
+          retention-days: 14
+
+  chart:
+    # helm lint, the rendered chart, and promtool's rule tests of the alerts. helm and python3 (with PyYAML) are on the runner.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: helm lint helm/imagepin --set clusterName=ci --set harbor.apiUrl=https://harbor.test/api/v2.0
+      - name: promtool 3.13.6
+        run: |
+          curl -fsSL -o prometheus.tar.gz https://github.com/prometheus/prometheus/releases/download/v3.13.6/prometheus-3.13.6.linux-amd64.tar.gz
+          echo "19b5624e7a7af7459131b8187264e2bc9a00babc5400b556c73134307985e7af  prometheus.tar.gz" | sha256sum -c -
+          tar -xzf prometheus.tar.gz --strip-components=1 prometheus-3.13.6.linux-amd64/promtool
+          echo "$PWD" >> "$GITHUB_PATH"
+      - run: tests/alerts/run.sh
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t imagepin:ci .
+      # without settings the program must stop with exit code 2 and say which one is missing
+      - run: test "$(docker run --rm imagepin:ci >/dev/null 2>&1; echo $?)" = 2

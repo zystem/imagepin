@@ -60,6 +60,10 @@ spec:
             - name: HARBOR_CA_FILE
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.pinTag }}
+            - name: PIN_TAG
+              value: {{ . | quote }}
+            {{- end }}
             - name: SOURCES
               value: {{ .Values.sources | quote }}
             - name: DRY_RUN

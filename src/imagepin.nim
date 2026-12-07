@@ -51,6 +51,13 @@ proc main() =
   if cfg.harborApi.len == 0:
     stderr.writeLine("HARBOR_API_URL env variable is required.")
     quit(2)
+  cfg.pinTag = getEnv("PIN_TAG")
+  if cfg.pinTag.len == 0:
+    cfg.pinTag = pinTagName(cfg.cluster)
+  elif not isValidTagName(cfg.pinTag):
+    stderr.writeLine("PIN_TAG is not a valid tag: 1 to 128 characters, letters, digits, '_', '.', '-'; " &
+      "not '.' or '-' first")
+    quit(2)
   cfg.harborHosts = csv("HARBOR_REGISTRY_HOSTS")
   if cfg.harborHosts.len == 0:
     cfg.harborHosts = @[hostOf(cfg.harborApi)]
@@ -60,7 +67,7 @@ proc main() =
     stderr.writeLine("SOURCES: " & e.msg)
     quit(2)
   cfg.dryRun = envBool("DRY_RUN")
-  cfg.unpinAfterSeconds = envInt("UNPIN_AFTER_SECONDS", 604800)
+  cfg.unpinAfterSeconds = envInt("UNPIN_AFTER_SECONDS", 0)
   cfg.sweepIntervalSeconds = envInt("SWEEP_INTERVAL_SECONDS", 3600)
   cfg.sweepProjects = csv("SWEEP_PROJECTS")
 

@@ -59,7 +59,7 @@ def run_checks(state, metrics):
         return [a["tags"] for a in state[key] if a["digest"].startswith("sha256:%04x" % n)][0]
 
     def pins(key, n):
-        return [t for t in tags(key, n) if t.startswith("imagepin-e2e-")]
+        return [t for t in tags(key, n) if t == "imagepin-e2e"]
 
     def metric(name, labels=""):
         m = re.search(r"^%s%s (\S+)$" % (name, re.escape(labels)), metrics, re.M)
@@ -70,11 +70,17 @@ def run_checks(state, metrics):
         ("Pod image is pinned", len(pins("team/web", 1)) == 1),
         ("CronJob image is pinned", len(pins("team/job", 2)) == 1),
         ("scaled-to-zero Deployment image is pinned", len(pins("team/idle", 3)) == 1),
-        ("pin of an unused image is removed after the grace time", len(pins("team/old", 4)) == 0),
-        ("the original tags are kept", "1.0" in tags("team/web", 1) and "1" in tags("team/old", 4)),
+        ("the pin moved with the update", len(pins("team/up", 5)) == 0 and len(pins("team/up", 6)) == 1),
+        ("of two images of one repository, the one pushed first carries the pin",
+         len(pins("team/two", 7)) == 1 and len(pins("team/two", 8)) == 0),
+        ("the pin of a repository that the cluster left is removed after the grace time", len(pins("team/old", 4)) == 0),
+        ("the original tags are kept", "1.0" in tags("team/web", 1) and "1" in tags("team/old", 4)
+         and "1" in tags("team/up", 5) and "2" in tags("team/up", 6)),
         ("a foreign image is counted, not pinned", metric("imagepin_images_foreign") == 1),
-        ("three pins", metric("imagepin_images_pinned") == 3),
-        ("pins created once, not every cycle", metric("imagepin_pins_created_total") == 3),
+        ("five repositories carry the pin", metric("imagepin_images_pinned") == 5),
+        ("the second image of a repository is counted as unpinned", metric("imagepin_images_unpinned") == 1),
+        ("pins added once, not every cycle", metric("imagepin_pins_created_total") == 4),
+        ("one pin moved", metric("imagepin_pins_moved_total") == 1),
         ("one pin removed", metric("imagepin_pins_removed_total") == 1),
         ("nothing is missing", metric("imagepin_images_missing") == 0),
         ("all sources up", len(sources) > 0 and all(float(v) == 1 for v in sources)),

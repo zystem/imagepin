@@ -40,15 +40,34 @@ suite "harbor":
     deleteTag(h.requester(), HarborApi, "team", "app", digestOf(1), "imagepin-c-x")
     check h.tagsOf("team", "app", digestOf(1)).len == 0
 
-  test "pinned tags of one repository, by prefix":
+  test "a tag that is already on the artifact is not an error (Harbor answers 409)":
     let h = newFakeHarbor()
-    h.add("team", "app", digestOf(1), @["v1", "imagepin-a-000000000001"])
-    h.add("team", "app", digestOf(2), @["imagepin-b-000000000002"])
+    h.add("team", "app", digestOf(1), @["imagepin-c-x"])
+    addTag(h.requester(), HarborApi, "team", "app", digestOf(1), "imagepin-c-x")
+    check h.tagsOf("team", "app", digestOf(1)) == @["imagepin-c-x"]
+    check h.writes.len == 1                         # one POST, no other write
+
+  test "a tag that is on another artifact of the repository is an error":
+    let h = newFakeHarbor()
+    h.add("team", "app", digestOf(1), @["imagepin-c-x"])
+    h.add("team", "app", digestOf(2))
+    expect HarborError: addTag(h.requester(), HarborApi, "team", "app", digestOf(2), "imagepin-c-x")
+    check h.tagsOf("team", "app", digestOf(2)).len == 0     # not moved
+
+  test "the artifacts that carry the tag of one cluster, not those of a cluster with a longer name":
+    let h = newFakeHarbor()
+    h.add("team", "app", digestOf(1), @["v1", "imagepin-a"])
+    h.add("team", "app", digestOf(2), @["imagepin-a-b"])      # the cluster "a-b"
     h.add("team", "app", digestOf(3), @["v3"])
-    let pins = listPinnedTags(h.requester(), HarborApi, "team", "app", "imagepin-a-")
+    let pins = listPinnedTags(h.requester(), HarborApi, "team", "app", "imagepin-a")
     check pins.len == 1
-    check pins[0].tag == "imagepin-a-000000000001"
+    check pins[0].tag == "imagepin-a"
     check pins[0].digest == digestOf(1)
+
+  test "the push time of an artifact is read":
+    let h = newFakeHarbor()
+    h.add("team", "app", digestOf(1), @["v1"], "2026-01-02T03:04:05.000Z")
+    check getArtifact(h.requester(), HarborApi, "team", "app", "v1").pushTime == "2026-01-02T03:04:05.000Z"
 
   test "projects and repositories":
     let h = newFakeHarbor()

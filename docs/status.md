@@ -50,11 +50,35 @@ The steps of `ci.yml` were run by hand: the `test` job in both of its images, `g
 
 `tests/e2e/run.sh` and `tests/alerts/run.sh` are now `tests/e2e/run.py` and `tests/alerts/run.py` (the owner's rule: no bash). The e2e script prints the same twelve lines, and both can write JUnit XML (`--junit FILE`); `t_readme` also reads that XML. Run by hand: the e2e script (12 of 12; exit code 2 when a port is busy or the binary is missing), the alert script with promtool 2.51.0 (2 steps pass; exit code 2 and the name of the tool when `promtool` is missing), `nimble test` (51 tests, 0 failures).
 
+## Run on 2026-12-07 against a real Harbor
+
+Harbor v2.15.4 (the official Helm chart 1.19.4), minimal: no Trivy, no metrics, in a test cluster, behind an nginx Ingress over plain HTTP. imagepin was the real binary, with a fake Kubernetes API that lists real digests; the images were pushed with `crane` (single-layer images, and multi-arch indexes of two platforms made in that Harbor). The robot had only the rights of [Harbor setup](harbor-setup.md). The run is `tests/harbor/run.py`: 31 checks, all pass. (The first runs of that day were made with the earlier scheme, one tag per digest; the findings about Harbor hold for both, and the scheme was then changed to one moving tag per cluster. The table is for the scheme that is in the code.)
+
+| What | Result |
+|---|---|
+| Pin a single-arch image, a multi-arch **index**, the image of a CronJob, of a Deployment scaled to zero | pinned with `imagepin-<cluster>`; added once, not again in later cycles |
+| The workload is updated (the tag is on the old image, the cluster runs the new one) | the tag is **moved**: taken off the old image, put on the new one; the other tags of both images stay |
+| Two images of one repository run at once (a Deployment and a CronJob) | the tag is on the one pushed first, the other is counted in `imagepin_images_unpinned`; the choice is the same every cycle |
+| A repository that the cluster does not use any more, with the tag of this cluster | removed after the grace time (the sweep) |
+| The filter `q=tags=~imagepin-` of the artifact list | works: it returns the pinned artifacts and only them |
+| Add a tag that is already on the artifact | **409** (found by the run; imagepin treated it as an error, now it reads the artifact and accepts it; unit tests added) |
+| Add a tag name that is on another artifact of the repository | **409**; Harbor does not move the tag (so a move is a delete and an add) |
+| A tag on a child manifest of an index | 201 (accepted) |
+| Delete a tag that is gone | 404 (accepted by imagepin) |
+| A robot with only the rights of the table in Harbor setup | **could not remove old pins** until the right `artifact: list` was added to the table: every `list artifacts` of the sweep answered 403. The sweep is off by default now, and the right is needed only with it |
+| An image that Harbor does not have (retention removed the image of a CronJob while imagepin ran) | imagepin **did not stop**: it kept its cycles, logged `not in Harbor` each time, counted the image in `imagepin_images_missing`, `failed` stayed 0 |
+| A real retention policy (rule 1: most recently pushed 1; rule 2: always keep `imagepin-*`) | the pinned old image and the children of the pinned index were kept; an unpinned image was removed |
+| The same policy in a repository with no pins (control) | kept the newest image and only it |
+| **The cost of a pin** | **the pinned old image took the slot of the newest** ("most recently pushed 1" kept the old pinned image and removed the really newest). Harbor takes the creation time of the newest tag as the push time. Documented in Harbor setup, the FAQ and the checklist |
+| **The cost of one tag per repository** | in the repository with two images in use, the image that did not get the tag was removed by the same retention run (the image of the CronJob). Documented in the FAQ and how it works |
+
+Not covered by this run, see below: HTTPS to Harbor, rules by age or by pull, a Harbor behind a proxy that closes connections, a large repository, garbage collection after retention, and other Harbor versions.
+
 ## Not run
 
 | What | Why it matters |
 |---|---|
-| **Against a real Harbor** | The Harbor calls follow the API v2.0 and the sibling project `harbor-vulnerabilities-exporter`, which shares the double encoding of repository names. Not checked on a real Harbor: that adding a tag to a multi-arch index works, what the answer is when a tag exists on another artifact, the `q=tags=~…` filter of the artifact list, and that a retention rule with the `always` template keeps a pinned image. |
+| **Against a real Harbor**, what remains | Run on Harbor 2.15.4 over HTTP (above). Not run: **HTTPS** to Harbor, retention rules by age or by pull (a pin may reset an age clock; not checked), a Harbor behind a proxy that closes idle connections, garbage collection after a retention run, a large repository, other Harbor versions, and a robot made by the Harbor UI instead of the API. |
 | **Inside a real cluster** | Not run: imagepin as a Pod with the mounted ServiceAccount (`inClusterConfig` and the paths under `/var/run/secrets`), `helm install`, a token that the kubelet rotates (the test above only replaced the file), a continue token that expired (HTTP 410), a managed cluster of a cloud, and a busy cluster. The run above is on one node with a few hundred objects. |
 | **TLS to Harbor** | The API server side was run with TLS (above). Harbor was reached over plain HTTP only. |
 | `helm install`, the PodMonitor and the PrometheusRule in a running Prometheus Operator | rendered and checked with `promtool`, not applied |

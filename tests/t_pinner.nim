@@ -9,11 +9,11 @@ const
   Cluster = "prod-1"
 
 proc config(): Config =
-  Config(cluster: Cluster, harborApi: HarborApi,
+  Config(cluster: Cluster, pinTag: pinTagName(Cluster), harborApi: HarborApi,
     harborHosts: @["harbor.test"], sources: parseSources("all"),
     unpinAfterSeconds: 7 * 24 * 3600, sweepIntervalSeconds: 3600)
 
-proc pin(n: int): string = pinTagName(Cluster, digestOf(n))
+let pin = pinTagName(Cluster)      # the same name in every repository
 
 proc run(cfg: Config; k: FakeKube; h: FakeHarbor; state: var PinnerState;
     now: float): CycleStats =
@@ -30,7 +30,7 @@ suite "pinning":
     let s = run(config(), k, h, st, 1000)
     check s.pinned == 1
     check s.created == 1
-    check h.tagsOf("team", "app", digestOf(1)) == @["v1", pin(1)]
+    check h.tagsOf("team", "app", digestOf(1)) == @["v1", pin]
     check st.createdTotal == 1
 
   test "a second cycle writes nothing":
@@ -59,8 +59,8 @@ suite "pinning":
     var st: PinnerState
     let s = run(config(), k, h, st, 1000)
     check s.pinned == 3
-    check pin(2) in h.tagsOf("team", "job", digestOf(2))
-    check pin(3) in h.tagsOf("team", "idle", digestOf(3))
+    check pin in h.tagsOf("team", "job", digestOf(2))
+    check pin in h.tagsOf("team", "idle", digestOf(3))
 
   test "a tag is resolved to the digest it has now":
     let k = newFakeKube()
@@ -69,7 +69,7 @@ suite "pinning":
     h.add("team", "job", digestOf(9), @["7"])
     var st: PinnerState
     discard run(config(), k, h, st, 1000)
-    check h.tagsOf("team", "job", digestOf(9)) == @["7", pin(9)]
+    check h.tagsOf("team", "job", digestOf(9)) == @["7", pin]
 
   test "two references of one digest are one pin":
     let k = newFakeKube()
@@ -142,12 +142,121 @@ suite "pinning":
     let s = run(config(), k, h, st, 1000)
     check s.unparseable == 1
 
-suite "removing pins":
+  test "the tag moves with an update: taken off the old image, put on the new one":
+    let k = newFakeKube()
+    k.pages[sDeployments] = @[listJson(@[workloadJson("n", "d", @["harbor.test/team/app:v2"])])]
+    let h = newFakeHarbor()
+    h.add("team", "app", digestOf(1), @["v1", pin], "2026-01-01T00:00:00.000Z")   # pinned before the update
+    h.add("team", "app", digestOf(2), @["v2"], "2026-02-01T00:00:00.000Z")
+    var st: PinnerState
+    let s = run(config(), k, h, st, 1000)
+    check s.moved == 1
+    check s.created == 0
+    check s.pinned == 1
+    check h.tagsOf("team", "app", digestOf(1)) == @["v1"]
+    check h.tagsOf("team", "app", digestOf(2)) == @["v2", pin]
+    check h.writes.len == 2 and h.writes[0].startsWith("DELETE") and h.writes[1].startsWith("POST")
+    check st.movedTotal == 1
+    check run(config(), k, h, st, 1300).moved == 0     # and then nothing more is written
+    check h.writes.len == 2
+
+  test "two images of one repository run: the tag goes to the one pushed first, the other is counted":
+    let k = newFakeKube()
+    k.pages[sDeployments] = @[listJson(@[workloadJson("n", "d", @["harbor.test/team/app:v2"])])]
+    k.pages[sCronJobs] = @[listJson(@[cronJobJson("n", "c", @["harbor.test/team/app:v1"])])]
+    let h = newFakeHarbor()
+    h.add("team", "app", digestOf(1), @["v1"], "2026-01-01T00:00:00.000Z")
+    h.add("team", "app", digestOf(2), @["v2"], "2026-02-01T00:00:00.000Z")
+    var st: PinnerState
+    var s = run(config(), k, h, st, 1000)
+    check s.pinned == 1
+    check s.unpinned == 1
+    check h.tagsOf("team", "app", digestOf(1)) == @["v1", pin]
+    check h.tagsOf("team", "app", digestOf(2)) == @["v2"]
+    let writes = h.writes.len
+    s = run(config(), k, h, st, 1300)
+    check h.writes.len == writes                        # the same choice every cycle: no flapping
+    # the CronJob goes: the tag follows the image that is left
+    k.pages[sCronJobs] = @[listJson(@[])]
+    s = run(config(), k, h, st, 1600)
+    check s.moved == 1 and s.unpinned == 0
+    check h.tagsOf("team", "app", digestOf(2)) == @["v2", pin]
+
+  test "a dry run reports a move and writes nothing":
+    let k = newFakeKube()
+    k.pages[sDeployments] = @[listJson(@[workloadJson("n", "d", @["harbor.test/team/app:v2"])])]
+    let h = newFakeHarbor()
+    h.add("team", "app", digestOf(1), @["v1", pin])
+    h.add("team", "app", digestOf(2), @["v2"])
+    var cfg = config()
+    cfg.dryRun = true
+    var st: PinnerState
+    let s = run(cfg, k, h, st, 1000)
+    check s.wouldMove == 1
+    check s.moved == 0
+    check h.writes.len == 0
+
+  test "a move whose second call fails is a failure, and the next cycle puts the tag on":
+    let k = newFakeKube()
+    k.pages[sDeployments] = @[listJson(@[workloadJson("n", "d", @["harbor.test/team/app:v2"])])]
+    let h = newFakeHarbor()
+    h.add("team", "app", digestOf(1), @["v1", pin])
+    h.add("team", "app", digestOf(2), @["v2"])
+    h.failPost = true
+    var st: PinnerState
+    var s = run(config(), k, h, st, 1000)
+    check s.failed == 1
+    check s.moved == 0
+    check h.tagsOf("team", "app", digestOf(1)) == @["v1"]      # taken off, not put on
+    h.failPost = false
+    s = run(config(), k, h, st, 1300)
+    check s.failed == 0
+    check s.created == 1                                     # there was no holder any more
+    check h.tagsOf("team", "app", digestOf(2)) == @["v2", pin]
+
+  test "the tags of other clusters stay, and a cluster with a longer name is another cluster":
+    let k = newFakeKube()
+    k.pages[sDeployments] = @[listJson(@[workloadJson("n", "d", @["harbor.test/team/app:v1"])])]
+    let h = newFakeHarbor()
+    h.add("team", "app", digestOf(1), @["v1", pinTagName("staging"), pinTagName("prod-1-extra")])
+    var st: PinnerState
+    let s = run(config(), k, h, st, 1000)
+    check s.created == 1
+    check h.tagsOf("team", "app", digestOf(1)) == @["v1", pinTagName("staging"), pinTagName("prod-1-extra"), pin]
+
+  test "a tag name that is set replaces the default one, in the cycle and in the sweep":
+    let k = newFakeKube()
+    k.pages[sPods] = @[listJson(@[podJson("n", "p", @[("harbor.test/team/app:v1", "")])])]   # a sweep needs a Pod
+    let h = newFakeHarbor()
+    h.add("team", "app", digestOf(1), @["v1"])
+    h.add("team", "old", digestOf(2), @["1", "keep-prod"])     # not used any more: the sweep takes the tag off
+    h.add("team", "old2", digestOf(3), @["1", pinTagName(Cluster)])   # the default name is not ours now
+    var cfg = config()
+    cfg.pinTag = "keep-prod"
+    var st: PinnerState
+    var s = run(cfg, k, h, st, 10 * Hour)
+    check s.created == 1
+    check h.tagsOf("team", "app", digestOf(1)) == @["v1", "keep-prod"]
+    discard run(cfg, k, h, st, 10 * Hour + 8 * 24 * Hour)
+    check h.tagsOf("team", "old", digestOf(2)) == @["1"]
+    check h.tagsOf("team", "old2", digestOf(3)) == @["1", pinTagName(Cluster)]
+
+  test "a tag that is on the image already is not written again (Harbor would answer 409)":
+    let k = newFakeKube()
+    k.pages[sDeployments] = @[listJson(@[workloadJson("n", "d", @["harbor.test/team/app:v1"])])]
+    let h = newFakeHarbor()
+    h.add("team", "app", digestOf(1), @["v1", pin])
+    var st: PinnerState
+    let s = run(config(), k, h, st, 1000)
+    check s.pinned == 1 and s.created == 0 and s.moved == 0
+    check h.writes.len == 0
+
+suite "taking the tag off a repository that the cluster left":
   proc scenario(k: FakeKube; h: FakeHarbor) =
-    ## repo "old": pinned for this cluster, but no workload uses it any more
+    ## repo "old": carries the tag of this cluster, but no workload uses it any more
     k.pages[sPods] = @[listJson(@[podJson("n", "p", @[("harbor.test/team/app:1", "")])])]
     h.add("team", "app", digestOf(1), @["1"])
-    h.add("team", "old", digestOf(2), @["1", pin(2)])
+    h.add("team", "old", digestOf(2), @["1", pin])
 
   test "a pin lives through the grace time, then goes":
     let k = newFakeKube()
@@ -161,22 +270,22 @@ suite "removing pins":
     check s.removed == 0
     s = run(cfg, k, h, st, 10 * Hour + 24 * Hour)
     check s.removed == 0
-    check pin(2) in h.tagsOf("team", "old", digestOf(2))
+    check pin in h.tagsOf("team", "old", digestOf(2))
     s = run(cfg, k, h, st, 10 * Hour + 7 * 24 * Hour + Hour)
     check s.removed == 1
     check h.tagsOf("team", "old", digestOf(2)) == @["1"]
     check st.removedTotal == 1
-    check pin(1) in h.tagsOf("team", "app", digestOf(1))
+    check pin in h.tagsOf("team", "app", digestOf(1))
 
   test "a pin of the other cluster is never touched":
     let k = newFakeKube()
     let h = newFakeHarbor()
     scenario(k, h)
-    h.add("team", "other", digestOf(5), @[pinTagName("staging", digestOf(5))])
+    h.add("team", "other", digestOf(5), @[pinTagName("staging")])
     var st: PinnerState
     for i in 0 .. 3:
       discard run(config(), k, h, st, (10 + 24 * i.float * 3) * Hour)
-    check h.tagsOf("team", "other", digestOf(5)) == @[pinTagName("staging", digestOf(5))]
+    check h.tagsOf("team", "other", digestOf(5)) == @[pinTagName("staging")]
 
   test "no sweep when a list failed: the picture is not complete":
     let k = newFakeKube()
@@ -188,7 +297,7 @@ suite "removing pins":
     check not s.sweepRan
     s = run(config(), k, h, st, 30 * 24 * Hour)
     check not s.sweepRan
-    check pin(2) in h.tagsOf("team", "old", digestOf(2))
+    check pin in h.tagsOf("team", "old", digestOf(2))
 
   test "no sweep when no Pod is listed":
     let k = newFakeKube()
@@ -221,7 +330,7 @@ suite "removing pins":
     for i in 0 .. 3:
       let s = run(cfg, k, h, st, float(i) * 30 * 24 * Hour)
       check not s.sweepRan
-    check pin(2) in h.tagsOf("team", "old", digestOf(2))
+    check pin in h.tagsOf("team", "old", digestOf(2))
 
   test "a dry run removes nothing":
     let k = newFakeKube()
@@ -246,7 +355,7 @@ suite "removing pins":
     discard run(config(), k, h, st, 10 * Hour + 6 * 24 * Hour)
     let s = run(config(), k, h, st, 10 * Hour + 9 * 24 * Hour)
     check s.removed == 0
-    check pin(2) in h.tagsOf("team", "old", digestOf(2))
+    check pin in h.tagsOf("team", "old", digestOf(2))
 
 suite "state":
   test "the last success is not moved by a cycle with an incomplete list":

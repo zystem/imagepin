@@ -18,10 +18,10 @@ Do not use it when:
  Kubernetes API                     imagepin                        Harbor
  ┌──────────────┐  list (read only) ┌─────────────┐  GET artifact   ┌───────────────┐
  │ Pods         │ ────────────────► │ every 5 min │ ──────────────► │ project/repo  │
- │ Deployments  │                   │             │  POST tag       │  digest ← tag │
+ │ Deployments  │                   │             │  POST / DELETE  │  digest ← tag │
  │ StatefulSets │                   │ /metrics ◄──┼── Prometheus    │  imagepin-    │
- │ DaemonSets   │                   │ /healthz    │  DELETE tag     │  <cluster>-…  │
- │ ReplicaSets  │                   └─────────────┘  (after a week) └───────┬───────┘
+ │ DaemonSets   │                   │ /healthz    │  tag (a move)   │  <cluster>    │
+ │ ReplicaSets  │                   └─────────────┘                 └───────┬───────┘
  │ Jobs         │                                                           │
  │ CronJobs     │                          retention rule: keep  imagepin-* ┘
  └──────────────┘
@@ -52,11 +52,15 @@ It prints what it checked (the output below is complete; the run takes about thr
 ok   Pod image is pinned
 ok   CronJob image is pinned
 ok   scaled-to-zero Deployment image is pinned
-ok   pin of an unused image is removed after the grace time
+ok   the pin moved with the update
+ok   of two images of one repository, the one pushed first carries the pin
+ok   the pin of a repository that the cluster left is removed after the grace time
 ok   the original tags are kept
 ok   a foreign image is counted, not pinned
-ok   three pins
-ok   pins created once, not every cycle
+ok   five repositories carry the pin
+ok   the second image of a repository is counted as unpinned
+ok   pins added once, not every cycle
+ok   one pin moved
 ok   one pin removed
 ok   nothing is missing
 ok   all sources up
@@ -64,7 +68,7 @@ ok   a success was recorded
 ```
 <!-- /tryit-output -->
 
-In that run the fake cluster has one Pod, one Deployment scaled to zero and one CronJob, and the fake Harbor has a fourth image that carries an old pin of this cluster. imagepin tags the three images that the cluster uses, and removes the old pin after one second (`UNPIN_AFTER_SECONDS=1` in the script).
+In that run the fake cluster has one Pod, a Deployment scaled to zero, a CronJob, a Deployment that was just updated, and a repository with two images in use; the fake Harbor has one more repository that carries an old pin of this cluster. imagepin tags the three images that the cluster uses, moves the tag of one repository to its new image, and removes the tag from a repository that the cluster does not use any more after one second (`UNPIN_AFTER_SECONDS=1` in the script).
 
 Next: [how it works](docs/how-it-works.md), then [install it in a cluster](docs/install.md).
 
@@ -81,10 +85,10 @@ Next: [how it works](docs/how-it-works.md), then [install it in a cluster](docs/
 
 | Word | Meaning |
 |---|---|
-| pin | a tag `imagepin-<cluster>-<12 hex>` on one artifact in Harbor |
+| pin | the tag `imagepin-<cluster>` (or the name you set with `pinTag`), on the one image of a repository that the cluster uses; it moves when the image is updated |
 | cycle | one read of the cluster and one round of pinning (every `REFRESH_INTERVAL_SECONDS`) |
-| sweep | a scan of Harbor for pins that no image needs; it runs at most every `SWEEP_INTERVAL_SECONDS` |
-| grace time | how long a pin stays after its image left the cluster (`UNPIN_AFTER_SECONDS`) |
+| sweep | optional: a scan of Harbor for repositories that carry the pin but that the cluster does not use any more; it runs at most every `SWEEP_INTERVAL_SECONDS` |
+| grace time | how long the pin stays on a repository that the cluster left (`UNPIN_AFTER_SECONDS`; 0, the default, is for ever) |
 | source | one kind of Kubernetes object that is read: pods, deployments, … |
 | artifact | what Harbor stores under a digest: an image or a multi-arch index |
 
@@ -103,7 +107,7 @@ All pages are listed, with their kind, in [docs/README.md](docs/README.md).
 
 ## Status
 
-Version 0.1.0, not released. See [status](docs/status.md) for what was run and what was not. In short: unit tests and the fake-cluster run pass; it was not run against a real Harbor or a real cluster.
+Version 0.1.0, not released. See [status](docs/status.md) for what was run and what was not. In short: unit tests and the fake-cluster run pass; it was run against a real API server (k3s) and a real Harbor 2.15.4, over TLS to the API server and plain HTTP to Harbor; it was not run as a Pod in a real cluster, and not against Harbor over HTTPS.
 
 ## License
 

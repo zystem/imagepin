@@ -7,12 +7,19 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 D = lambda n: "sha256:" + format(n, "04x") * 16
 HOST = "harbor.test"
 
-# project/repo -> list of {digest, tags}
+# project/repo -> list of {digest, push_time, tags}
 HARBOR = {
-    "team/web":  [{"digest": D(1), "tags": ["1.0"]}],
-    "team/job":  [{"digest": D(2), "tags": ["7"]}],
-    "team/idle": [{"digest": D(3), "tags": ["3"]}],
-    "team/old":  [{"digest": D(4), "tags": ["1", "imagepin-e2e-" + D(4)[7:19]]}],
+    "team/web":  [{"digest": D(1), "push_time": "2026-01-01T00:00:00.000Z", "tags": ["1.0"]}],
+    "team/job":  [{"digest": D(2), "push_time": "2026-01-01T00:00:00.000Z", "tags": ["7"]}],
+    "team/idle": [{"digest": D(3), "push_time": "2026-01-01T00:00:00.000Z", "tags": ["3"]}],
+    # a repository that the cluster does not use any more, with the tag of this cluster: removed after the grace time
+    "team/old":  [{"digest": D(4), "push_time": "2026-01-01T00:00:00.000Z", "tags": ["1", "imagepin-e2e"]}],
+    # the workload was updated from 1 to 2: the tag is on 1 and must move to 2
+    "team/up":   [{"digest": D(5), "push_time": "2026-01-01T00:00:00.000Z", "tags": ["1", "imagepin-e2e"]},
+                  {"digest": D(6), "push_time": "2026-02-01T00:00:00.000Z", "tags": ["2"]}],
+    # two images of one repository run at once: the tag goes to the one pushed first
+    "team/two":  [{"digest": D(7), "push_time": "2026-01-01T00:00:00.000Z", "tags": ["a"]},
+                  {"digest": D(8), "push_time": "2026-02-01T00:00:00.000Z", "tags": ["b"]}],
 }
 
 def container(name, image):
@@ -30,10 +37,15 @@ PODS = [{
 }]
 LISTS = {
     "/api/v1/pods": PODS,
-    "/apis/apps/v1/deployments": [{"metadata": {"namespace": "app", "name": "idle"},
-                                    "spec": {"template": {"spec": tmpl([HOST + "/team/idle:3"])}}}],
-    "/apis/batch/v1/cronjobs": [{"metadata": {"namespace": "app", "name": "nightly"},
-                                  "spec": {"jobTemplate": {"spec": {"template": {"spec": tmpl([HOST + "/team/job:7"])}}}}}],
+    "/apis/apps/v1/deployments": [
+        {"metadata": {"namespace": "app", "name": "idle"}, "spec": {"template": {"spec": tmpl([HOST + "/team/idle:3"])}}},
+        {"metadata": {"namespace": "app", "name": "up"}, "spec": {"template": {"spec": tmpl([HOST + "/team/up:2"])}}},
+        {"metadata": {"namespace": "app", "name": "two-a"}, "spec": {"template": {"spec": tmpl([HOST + "/team/two:a"])}}}],
+    "/apis/batch/v1/cronjobs": [
+        {"metadata": {"namespace": "app", "name": "nightly"},
+         "spec": {"jobTemplate": {"spec": {"template": {"spec": tmpl([HOST + "/team/job:7"])}}}}},
+        {"metadata": {"namespace": "app", "name": "two-b"},
+         "spec": {"jobTemplate": {"spec": {"template": {"spec": tmpl([HOST + "/team/two:b"])}}}}}],
 }
 
 class H(BaseHTTPRequestHandler):
@@ -73,15 +85,18 @@ class H(BaseHTTPRequestHandler):
                 return self.send(400)
             if len(seg) == 7:
                 q = urllib.parse.parse_qs(u.query).get("q", [""])[0].replace("tags=~", "")
-                return self.send(200, [{"digest": a["digest"], "tags": [{"name": t} for t in a["tags"]]}
+                return self.send(200, [{"digest": a["digest"], "push_time": a["push_time"], "tags": [{"name": t} for t in a["tags"]]}
                                        for a in HARBOR.get(key, []) if any(t.startswith(q) for t in a["tags"])])
             a = self.find(key, seg[7])
             if a is None:
                 return self.send(404)
             if len(seg) == 8 and method == "GET":
-                return self.send(200, {"digest": a["digest"], "tags": [{"name": t} for t in a["tags"]]})
+                return self.send(200, {"digest": a["digest"], "push_time": a["push_time"], "tags": [{"name": t} for t in a["tags"]]})
             if len(seg) == 9 and method == "POST":
-                a["tags"].append(json.loads(body)["name"])
+                name = json.loads(body)["name"]
+                if any(name in x["tags"] for x in HARBOR[key]):     # as Harbor 2.15: a tag name is on one artifact, 409
+                    return self.send(409, {"errors": [{"code": "CONFLICT", "message": "tag %s already exists" % name}]})
+                a["tags"].append(name)
                 return self.send(201)
             if len(seg) == 10 and method == "DELETE":
                 a["tags"].remove(seg[9])

@@ -21,7 +21,7 @@ Put the name and the secret of the robot in a Kubernetes Secret with the keys `H
 In every project that has a retention policy, add a rule:
 
 - repositories: all (`**`);
-- tags matching: `imagepin-*`;
+- tags matching: the pin tag (by default `imagepin-<cluster>`; a pattern like `imagepin-*` covers the default tags of all clusters, or write the name you set in `pinTag`);
 - what to retain: always (in the API the template is `always`; no count and no age).
 
 A Harbor retention policy keeps an artifact when any rule keeps it, so this rule adds protection. Checked on Harbor 2.15.4 (see [status](status.md)): with this rule and a rule "the most recently pushed 1", the old image that carried a pin was kept, the image without a pin was removed, and the children of a pinned multi-arch index stayed.

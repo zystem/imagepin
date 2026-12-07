@@ -8,6 +8,7 @@ _Kind: how-to, by message._ Find the line of the log (`kubectl -n imagepin logs 
 |---|---|---|
 | `CLUSTER_NAME is required: …` | the name is missing or has a character that is not allowed | set `clusterName` |
 | `HARBOR_API_URL env variable is required.` | no Harbor | set `harbor.apiUrl` |
+| `PIN_TAG is not a valid tag: …` | `pinTag` has a character that a Harbor tag cannot have, or is longer than 128 | fix `pinTag` |
 | `KUBERNETES_SERVICE_HOST is not set: not in a cluster. imagepin runs inside a cluster.` | started outside a cluster | run it in a cluster, or set `KUBE_API_URL` for development |
 | `missing /var/run/secrets/kubernetes.io/serviceaccount/token. imagepin runs inside a cluster.` (or `…/ca.crt`) | the ServiceAccount token is not mounted into the Pod | do not turn off `automountServiceAccountToken` for the Pod |
 | `cannot set up TLS (check KUBE_CA_FILE and HARBOR_CA_FILE): …` | a CA file is missing or not PEM | fix the path; mount the file with `extraVolumes` |

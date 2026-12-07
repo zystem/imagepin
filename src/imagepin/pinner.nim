@@ -11,6 +11,7 @@ import ./[httpx, imageref, kube, harbor, log]
 type
   Config* = object
     cluster*: string
+    pinTag*: string              ## the tag that is put on the image; `pinTagName(cluster)` unless set
     harborApi*: string           ## https://harbor.example/api/v2.0
     harborHosts*: seq[string]    ## registry hosts that are this Harbor
     sources*: seq[Source]
@@ -65,7 +66,7 @@ proc incompleteSources(s: CycleStats): bool =
 
 proc sweep(cfg: Config; harborReq: Requester; state: var PinnerState; now: float;
     wantedKeys: HashSet[string]; projects: HashSet[string]; stats: var CycleStats) =
-  let tag = pinTagName(cfg.cluster)
+  let tag = cfg.pinTag
   var seen = initHashSet[string]()
   var projectList: seq[string]
   for p in projects:
@@ -208,7 +209,7 @@ proc runCycle*(cfg: Config; kube: Client; harborReq: Requester; state: var Pinne
       inc result.failed
       logError(w.project & "/" & w.repo & " " & w.reference & ": " & e.msg)
 
-  let tag = pinTagName(cfg.cluster)
+  let tag = cfg.pinTag
   for key, found in byRepo:
     let (project, repo) = repoOf[key]
     var cands = found
@@ -288,7 +289,7 @@ proc emitMetrics*(m: var MetricsBuilder; cfg: Config; state: PinnerState) =
     m.help(name, helpText)
     m.gauge(name, value, labels = lbls)
   g("imagepin_info", "Static facts about this pinner", 1,
-    {"cluster": cfg.cluster, "dry_run": $cfg.dryRun})
+    {"cluster": cfg.cluster, "pin_tag": cfg.pinTag, "dry_run": $cfg.dryRun})
   g("imagepin_cycles_total", "Cycles run since the start", state.cycles)
   g("imagepin_last_success_timestamp_seconds",
     "End of the last cycle that read the whole cluster and had no failed image; 0 if none",

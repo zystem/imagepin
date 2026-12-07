@@ -85,7 +85,7 @@ Next: [how it works](docs/how-it-works.md), then [install it in a cluster](docs/
 
 | Word | Meaning |
 |---|---|
-| pin | the tag `imagepin-<cluster>`, on the one image of a repository that the cluster uses; it moves when the image is updated |
+| pin | the tag `imagepin-<cluster>` (or the name you set with `pinTag`), on the one image of a repository that the cluster uses; it moves when the image is updated |
 | cycle | one read of the cluster and one round of pinning (every `REFRESH_INTERVAL_SECONDS`) |
 | sweep | optional: a scan of Harbor for repositories that carry the pin but that the cluster does not use any more; it runs at most every `SWEEP_INTERVAL_SECONDS` |
 | grace time | how long the pin stays on a repository that the cluster left (`UNPIN_AFTER_SECONDS`; 0, the default, is for ever) |

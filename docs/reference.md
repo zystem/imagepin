@@ -6,7 +6,8 @@ _Kind: reference._ All settings are environment variables. Every one needs a res
 
 | Variable | Required | Default | Meaning |
 |---|---|---|---|
-| `CLUSTER_NAME` | yes | none | Name of the cluster; part of the pin tag. Lower case letters, digits, `.`, `-`; 40 characters at most. **Dangerous to change**: the pins with the old name stay in Harbor. |
+| `CLUSTER_NAME` | yes | none | Name of the cluster; it is in the metrics, and in the pin tag unless `PIN_TAG` is set. Lower case letters, digits, `.`, `-`; 40 characters at most. **Dangerous to change**: the tags with the old name stay in Harbor. |
+| `PIN_TAG` | no | `imagepin-<CLUSTER_NAME>` | The tag that is put on the image in use in every repository (Helm: `pinTag`). 1 to 128 characters: letters, digits, `_`, `.`, `-`; not `.` or `-` first; anything else stops the start with exit code 2. **Must be different in every cluster that uses this Harbor**: two imagepins with one tag name take it from each other every cycle. The retention rule "always keep" must match it. **Dangerous to change**: the old tag stays on its images. |
 | `HARBOR_API_URL` | yes | none | `https://harbor.example/api/v2.0` |
 | `HARBOR_USERNAME` | for writing | empty | Robot account name. Empty means no authentication, and writes fail. |
 | `HARBOR_PASSWORD` | for writing | empty | Robot account secret. |
@@ -34,7 +35,7 @@ _Kind: reference._ All settings are environment variables. Every one needs a res
 
 ## The pin tag
 
-`imagepin-<CLUSTER_NAME>`, for example `imagepin-prod-1`: one tag per cluster, the same name in every repository, on the one image of the repository that the cluster uses (it moves when that image changes). A Harbor tag is 128 characters at most; the cluster name part is limited to 40. Two clusters that use one Harbor must have different names: with the same name they would take the tag from each other every cycle.
+`PIN_TAG`, or `imagepin-<CLUSTER_NAME>` when it is not set (for example `imagepin-prod-1`): one tag per cluster, the same name in every repository, on the one image of the repository that the cluster uses (it moves when that image changes). A Harbor tag is 128 characters at most. Two clusters that use one Harbor must have different tags: with the same one they would take the tag from each other every cycle. The metric `imagepin_info` carries the tag in its label `pin_tag`.
 
 ## Rights in Kubernetes
 
@@ -51,7 +52,7 @@ _Kind: reference._ All settings are environment variables. Every one needs a res
 
 | Metric | Type | Labels | Meaning |
 |---|---|---|---|
-| `imagepin_info` | gauge | `cluster`, `dry_run` | always 1; says which cluster this is |
+| `imagepin_info` | gauge | `cluster`, `pin_tag`, `dry_run` | always 1; says which cluster this is and which tag it puts |
 | `imagepin_cycles_total` | gauge | | cycles since the start |
 | `imagepin_last_success_timestamp_seconds` | gauge | | end of the last cycle that read the whole cluster and had no failed image; `0` if none yet |
 | `imagepin_cycle_duration_seconds` | gauge | | duration of the last cycle |

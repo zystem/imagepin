@@ -6,7 +6,7 @@ _Kind: how-to._
 |---|---|---|
 | 51 tests in 6 programs, JUnit XML in `build/test-results/` (it builds the binary and runs the try-it of the README too) | `nimble test` | Nim, nimble, python3 |
 | fake-cluster run (the try-it of the README); `--junit FILE` also writes JUnit XML | `nimble buildPinner && python3 tests/e2e/run.py` | python3 |
-| imagepin against a real Harbor: pins, the answers of Harbor, and a real retention run; it makes and removes a project and a robot in that Harbor, **use a test Harbor** | `python3 tests/harbor/run.py` (`--junit FILE`) | a Harbor (admin password in `HARBOR_PASSWORD`), `crane`, Docker Hub for one copy of busybox, `build/imagepin` |
+| imagepin against a real Harbor: pins, the answers of Harbor, and a real retention run; it makes and removes a project and a robot in that Harbor, **use a test Harbor** | `python3 tests/harbor/run.py` (`--junit FILE`) | a Harbor (admin password in `HARBOR_PASSWORD`), `crane`, `build/imagepin` (nothing is pulled from outside: the images and the multi-arch indexes are made in that Harbor) |
 | alert rules: `promtool` checks the rendered rules and fires them on made-up series; a missing tool stops the run with exit code 2 and names it | `nimble testAlerts` (`python3 tests/alerts/run.py`) | helm, promtool, PyYAML |
 | chart | `helm lint helm/imagepin --set clusterName=x --set harbor.apiUrl=https://h/api/v2.0` | helm |
 

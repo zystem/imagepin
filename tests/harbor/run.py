@@ -5,8 +5,8 @@ and then runs a real Harbor retention policy to see that the pinned images survi
 It creates the project PROJECT (default imagepin-test) in Harbor, fills it, and removes it at the end.
 Use a Harbor for tests, never one that holds images that matter: the project is deleted.
 
-Needs: build/imagepin (nimble buildPinner), python3, crane (github.com/google/go-containerregistry),
-and Docker Hub for one copy of a multi-arch image (busybox).
+Needs: build/imagepin (nimble buildPinner), python3 and crane (github.com/google/go-containerregistry).
+Nothing is pulled from outside: the images, and the multi-arch indexes, are made in the Harbor itself.
 
 Environment:
   HARBOR_PASSWORD  required (admin of the test Harbor)
@@ -15,6 +15,7 @@ Environment:
   HARBOR_REGISTRY  default 127.0.0.1:8088 (host:port that crane pushes to; plain HTTP unless HARBOR_TLS=1)
   PROJECT          default imagepin-test
   FAKE_PORT, METRICS_PORT  default 18084, 18094 (below 32768)
+  PIN_TAG          optional: the tag name to run with (default imagepin-harbortest)
   LOG_OUT          a file that gets a copy of the log of imagepin
 
 Prints "ok   <check>" or "FAIL <check>", then what Harbor answered in the cases that the program has to
@@ -106,6 +107,20 @@ def push_image(work, repo, tag, text):
     crane("append", "-f", str(layer), "-t", "%s/%s/%s:%s" % (REGISTRY, PROJECT, repo, tag))
 
 
+def push_index(work, repo, tag, label):
+    """A multi-arch index of two one-layer images (linux/amd64 and linux/arm64), made in Harbor itself."""
+    full = "%s/%s/%s" % (REGISTRY, PROJECT, repo)
+    parts = []
+    for arch in ("amd64", "arm64"):
+        part = "tmp-%s-%s" % (label, arch)
+        push_image(work, repo, part, "%s-%s" % (label, arch))
+        crane("mutate", "%s:%s" % (full, part), "--set-platform", "linux/" + arch, "-t", "%s:%s" % (full, part))
+        parts.append((part, crane("digest", "%s:%s" % (full, part))))
+    crane("index", "append", "-t", "%s:%s" % (full, tag), *sum((["-m", "%s:%s" % (full, p)] for p, _ in parts), []))
+    for part, digest in parts:       # the children stay under the index, without a tag of their own
+        harbor("DELETE", "/projects/%s/repositories/%s/artifacts/%s/tags/%s" % (PROJECT, enc(repo), digest, part))
+
+
 def artifacts(repo, query=""):
     st, a = harbor("GET", "/projects/%s/repositories/%s/artifacts?with_tag=true&page_size=50%s" % (PROJECT, enc(repo), query))
     return a if st == 200 else []
@@ -123,7 +138,7 @@ def tags_of(repo, digest):
     return []
 
 
-PIN = "imagepin-" + CLUSTER        # the tag of the cluster: the same name in every repository
+PIN = os.environ.get("PIN_TAG") or "imagepin-" + CLUSTER   # the tag of the cluster: the same name in every repository
 
 
 def make_robot(project):
@@ -278,18 +293,18 @@ def main(argv):
         push_image(work, "two", "a", "two-a")                # two images of one repository run at once
         time.sleep(2.2)
         push_image(work, "two", "b", "two-b")
-        crane("cp", "busybox:1.36", "%s/%s/web:1.0" % (REGISTRY, PROJECT, ))   # a multi-arch index
+        push_index(work, "web", "1.0", "web10")                          # a multi-arch index
         for v in (1, 2, 3):                                                   # pushed one after the other
             push_image(work, "ret", "v%d" % v, "ret-%d" % v)           # v1 will be pinned, the cluster runs it
             push_image(work, "ctrl", "c%d" % v, "ctrl-%d" % v)         # the same without a pin: the control
             time.sleep(2.2)
-        crane("cp", "busybox:1.35", "%s/%s/web:2.0" % (REGISTRY, PROJECT))   # a newer index of the same repo
+        push_index(work, "web", "2.0", "web20")                          # a newer index of the same repository
         d = {n: digest_of(r, t) for n, (r, t) in {
             "web": ("web", "1.0"), "job": ("job", "7"), "idle": ("idle", "3"), "old": ("old", "1"),
             "ret1": ("ret", "v1"), "ret2": ("ret", "v2"), "ret3": ("ret", "v3"), "web2": ("web", "2.0"),
             "up1": ("up", "1"), "up2": ("up", "2"), "twoa": ("two", "a"), "twob": ("two", "b")}.items()}
         web = [a for a in artifacts("web") if a["digest"] == d["web"]][0]
-        check("the copy of busybox is a multi-arch index", len(web.get("references") or []) > 1)
+        check("the index of two platforms is a multi-arch index", len(web.get("references") or []) == 2)
         # the pin of this cluster in a repository that the cluster does not use any more
         st, _ = harbor("POST", "/projects/%s/repositories/old/artifacts/%s/tags" % (PROJECT, d["old"]), {"name": PIN})
         check("a stale pin was put in the repository that is not used", st == 201)
@@ -371,8 +386,8 @@ def main(argv):
         check("the second image of a repository is counted as unpinned", metric("imagepin_images_unpinned") == 1)
         check("nothing is missing and nothing failed", metric("imagepin_images_missing") == 0 and metric("imagepin_images_failed") == 0)
         check("all sources up", all(float(v) == 1 for v in re.findall(r"^imagepin_source_up\{[^}]*\} (\S+)$", metrics, re.M)))
-        listed = {(a["digest"]) for a in artifacts("web", "&q=" + urllib.parse.quote("tags=~imagepin-"))}
-        check("the filter q=tags=~imagepin- finds the pinned index and only it", listed == {d["web"]})
+        listed = {(a["digest"]) for a in artifacts("web", "&q=" + urllib.parse.quote("tags=~" + PIN))}
+        check("the filter q=tags=~<the pin tag> finds the pinned index and only it", listed == {d["web"]})
 
         # --- what Harbor answers where imagepin has to cope ---------------------------------------------------
         base = "/projects/%s/repositories/web/artifacts/" % PROJECT

@@ -52,7 +52,7 @@ The steps of `ci.yml` were run by hand: the `test` job in both of its images, `g
 
 ## Run on 2026-12-07 against a real Harbor
 
-Harbor v2.15.4 (the official Helm chart 1.19.4), minimal: no Trivy, no metrics, in a test cluster, behind an nginx Ingress over plain HTTP. imagepin was the real binary, with a fake Kubernetes API that lists real digests; the images were pushed with `crane` (single-layer images, and a copy of `busybox:1.36`, a multi-arch index of 17 manifests). The robot had only the rights of [Harbor setup](harbor-setup.md). The run is `tests/harbor/run.py`: 31 checks, all pass. (The first runs of that day were made with the earlier scheme, one tag per digest; the findings about Harbor hold for both, and the scheme was then changed to one moving tag per cluster. The table is for the scheme that is in the code.)
+Harbor v2.15.4 (the official Helm chart 1.19.4), minimal: no Trivy, no metrics, in a test cluster, behind an nginx Ingress over plain HTTP. imagepin was the real binary, with a fake Kubernetes API that lists real digests; the images were pushed with `crane` (single-layer images, and multi-arch indexes of two platforms made in that Harbor). The robot had only the rights of [Harbor setup](harbor-setup.md). The run is `tests/harbor/run.py`: 31 checks, all pass. (The first runs of that day were made with the earlier scheme, one tag per digest; the findings about Harbor hold for both, and the scheme was then changed to one moving tag per cluster. The table is for the scheme that is in the code.)
 
 | What | Result |
 |---|---|

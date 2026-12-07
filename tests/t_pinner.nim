@@ -9,7 +9,7 @@ const
   Cluster = "prod-1"
 
 proc config(): Config =
-  Config(cluster: Cluster, harborApi: HarborApi,
+  Config(cluster: Cluster, pinTag: pinTagName(Cluster), harborApi: HarborApi,
     harborHosts: @["harbor.test"], sources: parseSources("all"),
     unpinAfterSeconds: 7 * 24 * 3600, sweepIntervalSeconds: 3600)
 
@@ -223,6 +223,23 @@ suite "pinning":
     let s = run(config(), k, h, st, 1000)
     check s.created == 1
     check h.tagsOf("team", "app", digestOf(1)) == @["v1", pinTagName("staging"), pinTagName("prod-1-extra"), pin]
+
+  test "a tag name that is set replaces the default one, in the cycle and in the sweep":
+    let k = newFakeKube()
+    k.pages[sPods] = @[listJson(@[podJson("n", "p", @[("harbor.test/team/app:v1", "")])])]   # a sweep needs a Pod
+    let h = newFakeHarbor()
+    h.add("team", "app", digestOf(1), @["v1"])
+    h.add("team", "old", digestOf(2), @["1", "keep-prod"])     # not used any more: the sweep takes the tag off
+    h.add("team", "old2", digestOf(3), @["1", pinTagName(Cluster)])   # the default name is not ours now
+    var cfg = config()
+    cfg.pinTag = "keep-prod"
+    var st: PinnerState
+    var s = run(cfg, k, h, st, 10 * Hour)
+    check s.created == 1
+    check h.tagsOf("team", "app", digestOf(1)) == @["v1", "keep-prod"]
+    discard run(cfg, k, h, st, 10 * Hour + 8 * 24 * Hour)
+    check h.tagsOf("team", "old", digestOf(2)) == @["1"]
+    check h.tagsOf("team", "old2", digestOf(3)) == @["1", pinTagName(Cluster)]
 
   test "a tag that is on the image already is not written again (Harbor would answer 409)":
     let k = newFakeKube()

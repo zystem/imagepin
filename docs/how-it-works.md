@@ -16,7 +16,7 @@ A Harbor retention policy decides by tag, by push time or by pull time. It knows
 
 ## One tag per cluster and repository
 
-The tag has the name of the cluster and is the same in every repository, so there is nothing to clean when an image is updated: the tag follows the image. The retention rule is one line: keep tags that match `imagepin-*`.
+The tag is `imagepin-<cluster>` unless you set another with `pinTag`, and is the same in every repository, so there is nothing to clean when an image is updated: the tag follows the image. The retention rule is one line: keep tags that match it (`imagepin-*` for the default names).
 
 The price is that a tag name is on one artifact only in a repository (Harbor never puts one tag on two). So **one image per repository is protected**. If a cluster runs two images of one repository at the same time (a CronJob on an old version and a Deployment on a new one, a canary, two environments), the tag goes to the one that was pushed first, because retention takes the oldest first, and the others are counted in `imagepin_images_unpinned` and named in the log. That choice is the same in every cycle, so the tag does not jump.
 

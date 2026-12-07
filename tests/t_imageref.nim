@@ -68,6 +68,19 @@ suite "image references":
     expect ValueError: discard pinTagName("")
     check pinTagName("x".repeat(40)).len <= 128          # Harbor's limit for a tag
 
+  test "a tag name that Harbor accepts":
+    check isValidTagName("imagepin-prod-1")
+    check isValidTagName("keep_Prod.1")
+    check isValidTagName("a")
+    check isValidTagName("x".repeat(128))
+    check not isValidTagName("")
+    check not isValidTagName("x".repeat(129))
+    check not isValidTagName("-a")
+    check not isValidTagName(".a")
+    check not isValidTagName("a b")
+    check not isValidTagName("a:b")
+    check not isValidTagName("a/b")
+
   test "cluster names":
     check isValidClusterName("prod-1")
     check isValidClusterName("a.b")

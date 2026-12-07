@@ -77,6 +77,13 @@ proc isValidClusterName*(name: string): bool =
     return false
   name.allIt(it in {'a'..'z', '0'..'9', '.', '-'})
 
+proc isValidTagName*(tag: string): bool =
+  ## What Harbor (the OCI distribution spec) accepts as a tag: 1 to 128
+  ## characters, letters, digits, '_', '.', '-'; the first is not '.' or '-'.
+  if tag.len == 0 or tag.len > 128 or tag[0] in {'.', '-'}:
+    return false
+  tag.allIt(it in {'a'..'z', 'A'..'Z', '0'..'9', '_', '.', '-'})
+
 proc pinTagName*(cluster: string): string =
   ## The tag of one cluster: the same name in every repository, on the one image
   ## of that repository that the cluster pins. Another cluster, with another

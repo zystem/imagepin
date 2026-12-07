@@ -12,12 +12,20 @@ fullnameOverride: ""
 podAnnotations: {}
 podLabels: {}
 
-# Required. The name of this cluster: it is the tag that is put on the image
-# in use in every repository ("imagepin-<clusterName>"). It must be different
-# in every cluster that uses this Harbor. Lower case letters, digits, "." and
-# "-", 40 characters at most. Do not change it later: the tags with the old
-# name would stay in Harbor for ever.
+# Required. The name of this cluster; it is in the metrics, and by default in
+# the tag ("imagepin-<clusterName>", see pinTag). It must be different in every
+# cluster that uses this Harbor. Lower case letters, digits, "." and "-", 40
+# characters at most. Do not change it later: the tags with the old name would
+# stay in Harbor for ever.
 clusterName: ""
+
+# The tag that imagepin puts on the image in use in every repository. Empty:
+# "imagepin-<clusterName>". Set it when that name does not fit your naming or
+# your retention rule. It must be different in every cluster that uses this
+# Harbor (two imagepins with one tag name take it from each other every cycle),
+# and your Harbor retention rule "always keep" must match it. 1 to 128
+# characters: letters, digits, "_", ".", "-"; not "." or "-" first.
+pinTag: ""
 
 harbor:
   # Required. https://harbor.example/api/v2.0

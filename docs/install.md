@@ -24,7 +24,9 @@ The same command with `ghcr.io/zystem/charts/imagepin:0.1.0` checks the chart.
 
 ## 2. Install the chart
 
-Required values: `clusterName` and `harbor.apiUrl`, and the robot account (`harbor.username` and `harbor.password`, or `harbor.existingSecret` with the keys `HARBOR_USERNAME` and `HARBOR_PASSWORD`).
+Required values: `clusterName`, `harbor.apiUrl` and the login of Harbor (below).
+
+The login of Harbor is an **image pull secret** (a Secret of type `kubernetes.io/dockerconfigjson` with an entry for the Harbor host) in the namespace of imagepin: give its name as `harbor.pullSecret`, or the first of the chart value `imagePullSecrets` is used. The chart mounts it into the Pod as a file; the kubelet reads it and keeps it up to date, so imagepin needs **no right to read Secrets** and no Role is made. The account must have the four rights of [Harbor setup](harbor-setup.md), not only pull. If the Secret does not exist (yet), the Pod still starts: imagepin logs `no Harbor login` and tries again every cycle. **Not in 0.1.0**: there give `harbor.existingSecret` (keys `HARBOR_USERNAME` and `HARBOR_PASSWORD`) or `harbor.username` and `harbor.password`; they work in later versions too and then the pull secret is not mounted.
 
 Start with a dry run, which reads everything and writes nothing. From the published chart (needs no login; `helm template` of it with these values was run on 2026-12-10 and renders the image `ghcr.io/zystem/imagepin:0.1.0`; the install itself was not run):
 
@@ -33,7 +35,7 @@ helm upgrade --install imagepin oci://ghcr.io/zystem/charts/imagepin --version 0
   --namespace imagepin --create-namespace \
   --set clusterName=prod-1 \
   --set harbor.apiUrl=https://harbor.example/api/v2.0 \
-  --set harbor.existingSecret=imagepin-harbor \
+  --set harbor.pullSecret=harbor-pull \
   --set dryRun=true
 ```
 
@@ -64,4 +66,4 @@ Only now: [Harbor setup](harbor-setup.md), step 2. A rule that keeps `imagepin-*
 
 ## What the chart creates
 
-A Deployment (1 replica, strategy Recreate), a ServiceAccount, a ClusterRole that may only `list` pods, deployments, statefulsets, daemonsets, replicasets, jobs and cronjobs, its binding, a Secret (unless `harbor.existingSecret`), and, only when you set `podMonitor.enabled=true` and `prometheusRule.enabled=true` (both are off by default; they need the Prometheus Operator CRDs), a PodMonitor and a PrometheusRule. `/metrics` is served in any case.
+A Deployment (1 replica, strategy Recreate), a ServiceAccount, a ClusterRole that may only `list` pods, deployments, statefulsets, daemonsets, replicasets, jobs and cronjobs, its binding, a Secret (only when you set `harbor.username`), and, only when you set `podMonitor.enabled=true` and `prometheusRule.enabled=true` (both are off by default; they need the Prometheus Operator CRDs), a PodMonitor and a PrometheusRule. `/metrics` is served in any case.

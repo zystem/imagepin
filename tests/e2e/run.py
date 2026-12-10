@@ -12,6 +12,7 @@ that get a copy of the scraped metrics, the state of the fake Harbor and the
 log of imagepin.
 """
 import argparse
+import base64
 import json
 import os
 import re
@@ -54,7 +55,7 @@ def wait_for(fn, seconds, step=0.1):
     return None
 
 
-def run_checks(state, metrics):
+def run_checks(state, metrics, auth):
     def tags(key, n):
         return [a["tags"] for a in state[key] if a["digest"].startswith("sha256:%04x" % n)][0]
 
@@ -79,6 +80,7 @@ def run_checks(state, metrics):
         ("a foreign image is counted, not pinned", metric("imagepin_images_foreign") == 1),
         ("five repositories carry the pin", metric("imagepin_images_pinned") == 5),
         ("the second image of a repository is counted as unpinned", metric("imagepin_images_unpinned") == 1),
+        ("every request to Harbor carried the login from the mounted pull secret", auth["ok"] > 0 and auth["denied"] == 0),
         ("pins added once, not every cycle", metric("imagepin_pins_created_total") == 4),
         ("one pin moved", metric("imagepin_pins_moved_total") == 1),
         ("one pin removed", metric("imagepin_pins_removed_total") == 1),
@@ -138,11 +140,16 @@ def main(argv):
             print("the fake cluster did not start", file=sys.stderr)
             return 1
 
+        dockerconfig = work / "dockerconfig.json"
+        dockerconfig.write_text(json.dumps({"auths": {
+            "https://other.example": {"auth": base64.b64encode(b"wrong:login").decode()},
+            "https://harbor.test": {"auth": base64.b64encode(b"robot$imagepin:s3cret").decode()}}}))
         env = dict(os.environ,
                    CLUSTER_NAME="e2e",
                    KUBE_API_URL="http://127.0.0.1:%d" % fake_port,
                    HARBOR_API_URL="http://127.0.0.1:%d/api/v2.0" % fake_port,
                    HARBOR_REGISTRY_HOSTS="harbor.test",
+                   HARBOR_DOCKERCONFIG=str(dockerconfig),   # the login of Harbor is only in this file, as in a mounted pull secret
                    EXPORTER_PORT=str(metrics_port), BIND_ADDRESS="127.0.0.1",
                    PROM_LITE_DATA_DIR=str(work), REFRESH_INTERVAL_SECONDS="1",
                    UNPIN_AFTER_SECONDS="1", SWEEP_INTERVAL_SECONDS="1")
@@ -179,7 +186,8 @@ def main(argv):
         copy_out("STATE_OUT", work / "state.json")
         copy_out("LOG_OUT", log)
 
-        checks = run_checks(json.loads(state_text), metrics)
+        auth = json.loads(fetch("http://127.0.0.1:%d/_auth" % fake_port))
+        checks = run_checks(json.loads(state_text), metrics, auth)
         for name, ok in checks:
             print(("ok   " if ok else "FAIL ") + name)
         if args.junit:

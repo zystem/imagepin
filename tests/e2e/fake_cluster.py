@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 """A fake Kubernetes API and a fake Harbor on one port, for tests/e2e/run.py.
 Standard library only. GET /_state returns the tags of every artifact."""
-import json, sys, urllib.parse
+import base64, json, sys, urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 D = lambda n: "sha256:" + format(n, "04x") * 16
 HOST = "harbor.test"
+
+# The login of Harbor is only in the docker config file that run.py writes (the same login there):
+# Harbor answers 401 to any other request.
+LOGIN = "robot$imagepin:s3cret"
+AUTH = {"ok": 0, "denied": 0}
+B64 = lambda s: base64.b64encode(s.encode()).decode()
 
 # project/repo -> list of {digest, push_time, tags}
 HARBOR = {
@@ -71,6 +77,13 @@ class H(BaseHTTPRequestHandler):
         body = self.rfile.read(n) if n else b""
         if path == "/_state":
             return self.send(200, HARBOR)
+        if path == "/_auth":
+            return self.send(200, AUTH)
+        if path.startswith("/api/v2.0/"):
+            if self.headers.get("Authorization") != "Basic " + B64(LOGIN):
+                AUTH["denied"] += 1
+                return self.send(401, {"errors": [{"code": "UNAUTHORIZED", "message": "unauthorized"}]})
+            AUTH["ok"] += 1
         if path in LISTS and method == "GET":
             return self.send(200, {"metadata": {}, "items": LISTS[path]})
         if path.startswith("/apis/") or path.startswith("/api/v1/"):

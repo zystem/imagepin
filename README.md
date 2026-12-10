@@ -38,11 +38,11 @@ helm upgrade --install imagepin oci://ghcr.io/zystem/charts/imagepin --version 0
   --namespace imagepin --create-namespace \
   --set clusterName=prod-1 \
   --set harbor.apiUrl=https://harbor.example/api/v2.0 \
-  --set harbor.existingSecret=imagepin-harbor \
+  --set harbor.pullSecret=harbor-pull \
   --set dryRun=true
 ```
 
-`clusterName` becomes the name of the tag (`imagepin-prod-1`; `pinTag` sets another one). `harbor.existingSecret` is a Secret with the keys `HARBOR_USERNAME` and `HARBOR_PASSWORD` (or set `harbor.username` and `harbor.password`). Chart 0.1.0 also creates a PodMonitor and a PrometheusRule: without the Prometheus Operator CRDs add `--set podMonitor.enabled=false --set prometheusRule.enabled=false`.
+`clusterName` becomes the name of the tag (`imagepin-prod-1`; `pinTag` sets another one). `harbor.pullSecret` is the name of an image pull secret (type `kubernetes.io/dockerconfigjson`) in this namespace that holds the login of Harbor: the chart mounts it, so imagepin needs no right to read Secrets. That account needs the rights of [Harbor setup](docs/harbor-setup.md), not only pull. **Not in 0.1.0**: there use `--set harbor.existingSecret=<a Secret with HARBOR_USERNAME and HARBOR_PASSWORD>` instead. Chart 0.1.0 also creates a PodMonitor and a PrometheusRule: without the Prometheus Operator CRDs add `--set podMonitor.enabled=false --set prometheusRule.enabled=false`.
 
 See what it would do:
 
@@ -89,6 +89,7 @@ ok   the original tags are kept
 ok   a foreign image is counted, not pinned
 ok   five repositories carry the pin
 ok   the second image of a repository is counted as unpinned
+ok   every request to Harbor carried the login from the mounted pull secret
 ok   pins added once, not every cycle
 ok   one pin moved
 ok   one pin removed

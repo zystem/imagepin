@@ -36,7 +36,7 @@ jobs:
       - run: nimble install --depsOnly -y
       - run: nimble test
       # the exit code is the first verdict; the XML is the second (a result file that is missing or not closed fails)
-      - run: python3 -I tools/junit_check.py build/test-results t_imageref t_kube t_harbor t_pinner t_docs t_readme
+      - run: python3 -I tools/junit_check.py build/test-results t_imageref t_kube t_harbor t_pullsecret t_pinner t_docs t_readme
       - run: python3 -I tools/test_junit_check.py
       - run: python3 -I tools/test_release.py --junit build/test-results/release.xml
       - run: python3 -I tools/junit_check.py build/test-results release
@@ -56,6 +56,8 @@ jobs:
         with:
           persist-credentials: false
       - run: helm lint helm/imagepin --set clusterName=ci --set harbor.apiUrl=https://harbor.test/api/v2.0
+      - run: helm lint helm/imagepin --set clusterName=ci --set harbor.apiUrl=https://harbor.test/api/v2.0 --set harbor.existingSecret=x
+      - run: helm lint helm/imagepin --set clusterName=ci --set harbor.apiUrl=https://harbor.test/api/v2.0 --set harbor.pullSecret=harbor-pull
       - name: promtool 3.13.6
         run: |
           curl -fsSL -o prometheus.tar.gz https://github.com/prometheus/prometheus/releases/download/v3.13.6/prometheus-3.13.6.linux-amd64.tar.gz

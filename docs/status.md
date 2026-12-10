@@ -1,6 +1,6 @@
 # Status
 
-_Kind: reference._ Version 0.1.0 (tag `v0.1.0`); no release published yet. Dates are absolute.
+_Kind: reference._ Version 0.1.0, released on 2026-12-10. Dates are absolute.
 
 ## Run on 2026-12-06
 
@@ -84,7 +84,9 @@ Not covered by this run, see below: HTTPS to Harbor, rules by age or by pull, a 
 | `tools/release.py check --tag v0.1.0` on this repository, with the real git | pass |
 | `helm package helm/imagepin` | makes `imagepin-0.1.0.tgz` |
 
-Not run: the workflow itself on GitHub (no tag has triggered it yet), `helm push` and its `Digest:` line against a real registry, the signing with cosign, `actionlint`.
+Run on GitHub on 2026-12-10, by the tag `v0.1.0` (moved to the merge commit of the workflow, as the first tag stood on a commit without it): the CI jobs, the checks of `tools/release.py`, the image and the chart pushed, signed and the release made, all steps green (run 48608977527). Then, from the workstation and with an empty Docker config (no login): `crane digest` of the image and of the chart answers, so both packages are public; `cosign verify` with the identity of the workflow passes for both; `docker run` of the pushed image without settings exits with code 2.
+
+Not run: the image or the chart in a cluster (`helm install` from `oci://ghcr.io/zystem/charts/imagepin`), `cosign verify-attestation` of the provenance, `actionlint`.
 
 ## Not run
 

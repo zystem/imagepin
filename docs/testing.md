@@ -41,6 +41,6 @@ The scripts in `tests/` are Python (no bash). Ports that the e2e script chooses 
 5. keyless Sigstore signatures of the image and the chart, a build provenance attestation of the image, a signed `SHA256SUMS` of the chart package;
 6. a GitHub release with the chart package and the checksums.
 
-To release: raise the version in `imagepin.nimble` and `Chart.yaml`, add the CHANGELOG section, merge, then tag the merge commit on `main` and push the tag. Not run yet on GitHub (see [status](status.md)).
+To release: raise the version in `imagepin.nimble` and `Chart.yaml`, add the CHANGELOG section, merge, then tag the merge commit on `main` and push the tag. Run on GitHub for 0.1.0 on 2026-12-10 (see [status](status.md)).
 
 `scorecard.yml` runs the OpenSSF Scorecard. The actions are pinned by commit.

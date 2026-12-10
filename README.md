@@ -29,9 +29,39 @@ Do not use it when:
 
 Pods show what runs now. The templates of the other kinds show what will run: a CronJob has no Pod between two runs, and a Deployment scaled to zero has none at all.
 
-## Try it in a minute
+## Install in a cluster
 
-You need Nim 2.2 or later, `nimble`, `python3` and `curl`. No cluster, no Harbor: the try-it runs the real program against a small fake Kubernetes API and a fake Harbor that start on `127.0.0.1`.
+The chart and the image are public and signed. You need a robot account in Harbor first: [Harbor setup](docs/harbor-setup.md), step 1. Start with a dry run, which reads everything and writes nothing:
+
+```bash
+helm upgrade --install imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.1.0 \
+  --namespace imagepin --create-namespace \
+  --set clusterName=prod-1 \
+  --set harbor.apiUrl=https://harbor.example/api/v2.0 \
+  --set harbor.existingSecret=imagepin-harbor \
+  --set dryRun=true
+```
+
+`clusterName` becomes the name of the tag (`imagepin-prod-1`; `pinTag` sets another one). `harbor.existingSecret` is a Secret with the keys `HARBOR_USERNAME` and `HARBOR_PASSWORD` (or set `harbor.username` and `harbor.password`). Chart 0.1.0 also creates a PodMonitor and a PrometheusRule: without the Prometheus Operator CRDs add `--set podMonitor.enabled=false --set prometheusRule.enabled=false`.
+
+See what it would do:
+
+```bash
+kubectl -n imagepin logs deploy/imagepin-imagepin
+```
+
+Lines `dry run: would …` are the writes; `cycle done: in use=… pinned=… missing=… failed=…` closes each cycle. Then switch the dry run off:
+
+```bash
+helm upgrade imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.1.0 \
+  --namespace imagepin --reuse-values --set dryRun=false
+```
+
+Last, add the retention rule that keeps `imagepin-*` ([Harbor setup](docs/harbor-setup.md), step 2): the pins protect nothing without it. Checking the signature, building the image yourself and everything else: [install](docs/install.md). Not run yet: this install in a real cluster (see [status](docs/status.md)).
+
+## Try it without a cluster
+
+For development and for a first look. You need Nim 2.2 or later, `nimble`, `python3` and `curl`. No cluster, no Harbor: the try-it runs the real program against a small fake Kubernetes API and a fake Harbor that start on `127.0.0.1`.
 
 ```bash
 nimble install -y --depsOnly
@@ -70,14 +100,14 @@ ok   a success was recorded
 
 In that run the fake cluster has one Pod, a Deployment scaled to zero, a CronJob, a Deployment that was just updated, and a repository with two images in use; the fake Harbor has one more repository that carries an old pin of this cluster. imagepin tags the three images that the cluster uses, moves the tag of one repository to its new image, and removes the tag from a repository that the cluster does not use any more after one second (`UNPIN_AFTER_SECONDS=1` in the script).
 
-Next: [how it works](docs/how-it-works.md), then [install it in a cluster](docs/install.md).
+Next: [how it works](docs/how-it-works.md), then [install it in a cluster](#install-in-a-cluster).
 
 ## Ways to install
 
 | Way | Use for | Page |
 |---|---|---|
-| `tests/e2e/run.py` | trying it, tests | this page |
-| Helm chart `helm/imagepin` | a cluster (test or production) | [install](docs/install.md) |
+| Helm chart `oci://ghcr.io/zystem/charts/imagepin` (or `helm/imagepin` in a checkout) | a cluster (test or production) | [above](#install-in-a-cluster), [install](docs/install.md) |
+| `tests/e2e/run.py` | trying it, tests | [above](#try-it-without-a-cluster) |
 | The binary (`nimble buildPinner`, `build/imagepin`) | development; it needs a cluster to read, or `KUBE_API_URL` for a proxy | [reference](docs/reference.md) |
 | The `Dockerfile` | building the image that the chart runs | [install](docs/install.md) |
 
@@ -97,7 +127,7 @@ Next: [how it works](docs/how-it-works.md), then [install it in a cluster](docs/
 | You want to | Read |
 |---|---|
 | know why it works this way | [how it works](docs/how-it-works.md) |
-| install it | [install](docs/install.md), [Harbor setup](docs/harbor-setup.md), [production checklist](docs/production-checklist.md) |
+| install it, in detail | [install](docs/install.md), [Harbor setup](docs/harbor-setup.md), [production checklist](docs/production-checklist.md) |
 | look a setting, metric or alert up | [reference](docs/reference.md) |
 | fix a problem | [troubleshooting](docs/troubleshooting.md), [FAQ](docs/faq.md) |
 | know what was tested | [status](docs/status.md) |

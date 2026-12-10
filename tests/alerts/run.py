@@ -54,7 +54,7 @@ def main(argv):
         return 2
 
     rendered = run(["helm", "template", "t", "helm/imagepin", "--namespace", "tools",
-                    "--set", "clusterName=prod-1", "--set", "harbor.apiUrl=https://harbor.test/api/v2.0",
+                    "--set", "clusterName=prod-1", "--set", "prometheusRule.enabled=true", "--set", "harbor.apiUrl=https://harbor.test/api/v2.0",
                     "--show-only", "templates/prometheusrule.yaml"])
     if rendered.returncode != 0:
         return 1

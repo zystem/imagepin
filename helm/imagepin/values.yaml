@@ -105,14 +105,16 @@ nodeSelector: {}
 tolerations: []
 affinity: {}
 
+# Off by default: both need the Prometheus Operator CRDs. imagepin serves /metrics
+# in any case; turn these on when the Operator runs in the cluster.
 podMonitor:
-  enabled: true
+  enabled: false
   labels: {}
   scrapeTimeout: "30s"
   scrapeInterval: "60s"
 
 prometheusRule:
-  enabled: true
+  enabled: false
   labels: {}
   # Extra labels of every alert, for example a team.
   alertLabels: {}

@@ -82,7 +82,7 @@ _Kind: reference._ All settings are environment variables. Every one needs a res
 
 ## Alerts
 
-All are in the chart (`prometheusRule.enabled`). `<n>` is the refresh interval.
+All are in the chart, off by default: set `prometheusRule.enabled=true`. `<n>` is the refresh interval.
 
 | Alert | Fires when | Severity | What to do |
 |---|---|---|---|

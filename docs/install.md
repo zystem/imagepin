@@ -20,21 +20,26 @@ cosign verify ghcr.io/zystem/imagepin:0.1.0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-The same command with `ghcr.io/zystem/charts/imagepin:0.1.0` checks the chart. A published chart is installed with `oci://ghcr.io/zystem/charts/imagepin --version 0.1.0` in place of `helm/imagepin` below.
+The same command with `ghcr.io/zystem/charts/imagepin:0.1.0` checks the chart.
 
 ## 2. Install the chart
 
 Required values: `clusterName` and `harbor.apiUrl`, and the robot account (`harbor.username` and `harbor.password`, or `harbor.existingSecret` with the keys `HARBOR_USERNAME` and `HARBOR_PASSWORD`).
 
-Start with a dry run, which reads everything and writes nothing:
+Start with a dry run, which reads everything and writes nothing. From the published chart (needs no login; `helm template` of it with these values was run on 2026-12-10 and renders the image `ghcr.io/zystem/imagepin:0.1.0`; the install itself was not run):
 
 ```bash
-helm upgrade --install imagepin helm/imagepin --namespace imagepin --create-namespace \
+helm upgrade --install imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.1.0 \
+  --namespace imagepin --create-namespace \
   --set clusterName=prod-1 \
   --set harbor.apiUrl=https://harbor.example/api/v2.0 \
   --set harbor.existingSecret=imagepin-harbor \
   --set dryRun=true
 ```
+
+Chart 0.1.0 also creates a PodMonitor and a PrometheusRule; without the Prometheus Operator CRDs add `--set podMonitor.enabled=false --set prometheusRule.enabled=false`. (The next version has both off by default.)
+
+From a checkout of the repository, use `helm/imagepin` in place of the `oci://` address and drop `--version`.
 
 ## 3. Look at what it would do
 
@@ -47,7 +52,8 @@ Lines like `dry run: would …` (add or move the tag `imagepin-prod-1` in `proje
 ## 4. Switch the dry run off
 
 ```bash
-helm upgrade imagepin helm/imagepin --namespace imagepin --reuse-values --set dryRun=false
+helm upgrade imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.1.0 \
+  --namespace imagepin --reuse-values --set dryRun=false
 ```
 
 The alert `ImagePinDryRun` reminds you after 24 hours if you forget.
@@ -58,4 +64,4 @@ Only now: [Harbor setup](harbor-setup.md), step 2. A rule that keeps `imagepin-*
 
 ## What the chart creates
 
-A Deployment (1 replica, strategy Recreate), a ServiceAccount, a ClusterRole that may only `list` pods, deployments, statefulsets, daemonsets, replicasets, jobs and cronjobs, its binding, a Secret (unless `harbor.existingSecret`), a PodMonitor and a PrometheusRule (both on by default; they need the Prometheus Operator CRDs, otherwise set `podMonitor.enabled=false` and `prometheusRule.enabled=false`).
+A Deployment (1 replica, strategy Recreate), a ServiceAccount, a ClusterRole that may only `list` pods, deployments, statefulsets, daemonsets, replicasets, jobs and cronjobs, its binding, a Secret (unless `harbor.existingSecret`), and, only when you set `podMonitor.enabled=true` and `prometheusRule.enabled=true` (both are off by default; they need the Prometheus Operator CRDs), a PodMonitor and a PrometheusRule. `/metrics` is served in any case.

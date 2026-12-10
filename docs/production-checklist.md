@@ -2,13 +2,13 @@
 
 _Kind: how-to (checklist)._ Tick each line before you rely on imagepin.
 
-- [ ] **Robot account**: has only the four rights of [Harbor setup](harbor-setup.md); its secret is in a Secret (`harbor.existingSecret`), not in `values.yaml`. Its rotation is written down.
+- [ ] **Robot account**: has only the four rights of [Harbor setup](harbor-setup.md); its secret is in a Secret (the pull secret named in `harbor.pullSecret`, or `harbor.existingSecret`), not in `values.yaml`. Its rotation is written down.
 - [ ] **Retention rule** `imagepin-*` exists in every project with a retention policy, and the dry run of retention shows pinned images as kept.
 - [ ] **Count rules** ("most recently pushed K"): K is higher by the number of images that the cluster runs from the repository, because a pin counts as a push ([Harbor setup](harbor-setup.md), step 2).
 - [ ] **Dry run first**: the log was read, and every `ERROR` line explained.
 - [ ] **`clusterName`** is final and unique in this Harbor.
 - [ ] **`unpinAfterSeconds`** is longer than the longest time between two runs of any CronJob and any rollback you want to allow. `0` is allowed.
-- [ ] **RBAC**: the ClusterRole is read only (as the chart makes it). No other rights were added.
+- [ ] **RBAC**: the ClusterRole is read only (as the chart makes it). imagepin has no right to read Secrets: the login comes as a mounted file. No other rights were added.
 - [ ] **Network**: the Pod reaches the API server and Harbor (NetworkPolicy, egress). `harbor.caFile` is set if Harbor uses a private CA.
 - [ ] **Monitoring**: `podMonitor.enabled` and `prometheusRule.enabled` are `true` (both are off by default) and the PodMonitor is picked up (check `imagepin_info` in Prometheus); the alerts reach a person. Fire each of `ImagePinDown` and `ImagePinImageMissing` once, on purpose, in a test cluster.
 - [ ] **Logs** are collected: they are the record of every added, moved and removed pin.

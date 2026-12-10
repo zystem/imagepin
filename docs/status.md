@@ -88,6 +88,12 @@ Run on GitHub on 2026-12-10, by the tag `v0.1.0` (moved to the merge commit of t
 
 Not run: the image or the chart in a cluster (`helm install` from `oci://ghcr.io/zystem/charts/imagepin`), `cosign verify-attestation` of the provenance, `actionlint`.
 
+## Login from the mounted pull secret, run on 2026-12-10
+
+On the workstation: `tests/t_pullsecret.nim` (13 tests: the host of an `auths` key, `auth` and `username`/`password` entries, several entries, bad base64, a missing file, a file that is not JSON, a file without the host, a rotated file, no password in an error); the e2e run with a fake Harbor that answers 401 to any request without the login, and the login only in a docker config file (17 checks, the new one: every request carried it and none was denied); `helm template` of the chart in six cases (no login: nothing is mounted; `harbor.pullSecret`, first of `imagePullSecrets`, both (the first wins); `harbor.username`: a Secret; `harbor.existingSecret`).
+
+Not run: in a real cluster (the kubelet mounting the Secret as a file, `optional: true` with a missing Secret, the file appearing after the Secret is created, the rotation of a mounted Secret), with a real Harbor account that is a pull secret, and a pull secret in `.dockercfg` format (not read: only `kubernetes.io/dockerconfigjson`).
+
 ## Not run
 
 | What | Why it matters |

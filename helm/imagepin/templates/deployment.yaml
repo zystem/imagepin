@@ -14,7 +14,7 @@ spec:
   template:
     metadata:
       annotations:
-        {{- if not .Values.harbor.existingSecret }}
+        {{- if and .Values.harbor.username (not .Values.harbor.existingSecret) }}
         checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
         {{- end }}
         {{- with .Values.podAnnotations }}
@@ -56,6 +56,10 @@ spec:
             - name: HARBOR_REGISTRY_HOSTS
               value: {{ join "," . | quote }}
             {{- end }}
+            {{- if include "imagepin.pullSecretName" . }}
+            - name: HARBOR_DOCKERCONFIG
+              value: /etc/imagepin/pull/.dockerconfigjson
+            {{- end }}
             {{- with .Values.harbor.caFile }}
             - name: HARBOR_CA_FILE
               value: {{ . | quote }}
@@ -82,12 +86,19 @@ spec:
             - name: {{ $k }}
               value: {{ $v | quote }}
             {{- end }}
+          {{- if include "imagepin.loginInSecret" . }}
           envFrom:
             - secretRef:
                 name: {{ include "imagepin.secretName" . }}
+          {{- end }}
           volumeMounts:
             - name: data
               mountPath: /data
+            {{- if include "imagepin.pullSecretName" . }}
+            - name: pull-secret
+              mountPath: /etc/imagepin/pull
+              readOnly: true
+            {{- end }}
             {{- with .Values.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -106,6 +117,17 @@ spec:
       volumes:
         - name: data
           emptyDir: {}
+        {{- with include "imagepin.pullSecretName" . }}
+        # optional: a Secret that does not exist (yet) does not stop the Pod; imagepin logs
+        # "no Harbor login" and tries again every cycle, and the kubelet fills the file when the Secret appears.
+        - name: pull-secret
+          secret:
+            secretName: {{ . | quote }}
+            optional: true
+            items:
+              - key: .dockerconfigjson
+                path: .dockerconfigjson
+        {{- end }}
         {{- with .Values.extraVolumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

@@ -20,26 +20,27 @@ proc newTlsContext(caFile: string): SslContext =
   else:
     newContext(verifyMode = CVerifyPeer)
 
-proc newHarborRequester*(username, password, caFile: string;
+type
+  AuthProvider* = proc(): string {.gcsafe.}
+    ## The `Authorization` value for the next request, "" for none. It is asked
+    ## for every request, so a login that changes (a rotated pull secret) is used.
+
+proc newHarborRequester*(auth: AuthProvider; caFile: string;
     timeoutMs: int): Requester =
   ## Every request has a connection of its own. A connection that is kept
   ## meets the idle time or the request limit of Harbor's proxy, and then
   ## Nim 2.2's `std/net` `send` loops for ever when it writes the body of a
   ## request (the tag to add) to the closed socket; fixed in Nim 2.4.
   let ctx = newTlsContext(caFile)
-  let auth =
-    if username.len > 0 and password.len > 0:
-      "Basic " & encode(username & ":" & password)
-    else:
-      ""
   result = proc(meth: HttpMethod; url, body: string): HttpResult {.gcsafe.} =
     {.cast(gcsafe).}:
       var h = newHttpHeaders()
       h["Accept"] = "application/json"
       if body.len > 0:
         h["Content-Type"] = "application/json"
-      if auth.len > 0:
-        h["Authorization"] = auth
+      let header = auth()
+      if header.len > 0:
+        h["Authorization"] = header
       for attempt in 1 .. 2:   # a failed request is sent once more
         let client = newHttpClient(sslContext = ctx, timeout = timeoutMs)
         try:
@@ -49,3 +50,12 @@ proc newHarborRequester*(username, password, caFile: string;
             raise
         finally:
           client.close()
+
+proc newHarborRequester*(username, password, caFile: string;
+    timeoutMs: int): Requester =
+  let header =
+    if username.len > 0 and password.len > 0:
+      "Basic " & encode(username & ":" & password)
+    else:
+      ""
+  newHarborRequester(proc(): string {.gcsafe.} = header, caFile, timeoutMs)

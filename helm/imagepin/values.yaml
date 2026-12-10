@@ -33,9 +33,18 @@ harbor:
   # The registry hosts that are this Harbor, as they appear in image names.
   # Empty: the host of apiUrl.
   registryHosts: []
-  # A robot account that may list repositories, read artifacts, create tags
-  # and delete tags. Give either existingSecret (keys HARBOR_USERNAME and
-  # HARBOR_PASSWORD) or the two values below.
+  # The login of Harbor: a robot account that may list repositories, read
+  # artifacts, create tags and delete tags. Give ONE of these:
+  #  - pullSecret: the name of a Secret of type kubernetes.io/dockerconfigjson in
+  #    this namespace (an image pull secret) that has an entry for the host of
+  #    Harbor. It is mounted into the Pod, so imagepin needs no right to read
+  #    Secrets. Empty: the first of imagePullSecrets above is used. A Secret
+  #    that does not exist does not stop the Pod: imagepin logs "no Harbor
+  #    login" and tries again every cycle. The account needs the rights above,
+  #    not only pull.
+  #  - existingSecret: a Secret with the keys HARBOR_USERNAME and HARBOR_PASSWORD.
+  #  - username and password: the chart makes that Secret.
+  pullSecret: ""
   existingSecret: ""
   username: ""
   password: ""

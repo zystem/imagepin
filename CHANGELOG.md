@@ -4,6 +4,7 @@ Each release has a section `## X.Y.Z - YYYY-MM-DD`. The release workflow takes t
 
 ## Unreleased
 
+- The login of Harbor can be an image pull secret: the chart value `harbor.pullSecret` (or the first of `imagePullSecrets`) names a Secret of type `kubernetes.io/dockerconfigjson` in the namespace; it is mounted into the Pod (`HARBOR_DOCKERCONFIG`) and read again every cycle. imagepin needs no right to read Secrets. `harbor.existingSecret` and `harbor.username`/`harbor.password` still work and take precedence. The chart no longer makes an empty Secret when no login is given.
 - The chart no longer creates the PodMonitor and the PrometheusRule by default (`podMonitor.enabled` and `prometheusRule.enabled` are `false`); set them to `true` when the Prometheus Operator runs in the cluster. `/metrics` is served as before.
 
 ## 0.1.0 - 2026-12-08

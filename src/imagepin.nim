@@ -1,7 +1,7 @@
 import std/[os, strutils, times, uri]
 import promlite
 import kubeclient
-import imagepin/[httpx, kube, pinner, imageref, log]
+import imagepin/[httpx, kube, pinner, imageref, log, pullsecret]
 
 proc envInt(name: string; default: int): int =
   let v = getEnv(name, $default)
@@ -28,10 +28,29 @@ var
   state: PinnerState
   kubeApi: Client
   harborReq: Requester
+  dockerConfigPath: string  ## no login was set: it is read from this file (the mounted pull secret)
+  pullAuth: PullAuth        ## what was found in the last cycle
+
+proc refreshPullAuth() =
+  ## Once per cycle, so that a rotated secret is used. A failure keeps the login
+  ## that was found before; the log says when the state changes, never the value.
+  let found = readPullAuth(dockerConfigPath, cfg.harborHosts)
+  if found.header.len > 0:
+    if pullAuth.header.len == 0:
+      logInfo("Harbor login is from the pull secret in " & dockerConfigPath)
+    pullAuth = found
+  elif found.error != pullAuth.error:
+    if pullAuth.header.len > 0:
+      logError("pull secret not read, the earlier login is kept: " & found.error)
+    else:
+      logError("no Harbor login: " & found.error & ". Harbor is called without one.")
+    pullAuth.error = found.error
 
 proc collect(m: var MetricsBuilder) {.gcsafe.} =
   {.cast(gcsafe).}:
     let started = epochTime()
+    if dockerConfigPath.len > 0:
+      refreshPullAuth()
     logInfo("cycle start")
     var stats = runCycle(cfg, kubeApi, harborReq, state, started)
     finishCycle(state, stats, epochTime())
@@ -84,8 +103,14 @@ proc main() =
       kcfg.caFile = getEnv("KUBE_CA_FILE", kcfg.caFile)
     kcfg.timeoutMs = timeoutMs
     kubeApi = newClient(kcfg)
-    harborReq = newHarborRequester(getEnv("HARBOR_USERNAME"), getEnv("HARBOR_PASSWORD"),
-      getEnv("HARBOR_CA_FILE"), timeoutMs)
+    if getEnv("HARBOR_USERNAME").len > 0 or getEnv("HARBOR_PASSWORD").len > 0:
+      harborReq = newHarborRequester(getEnv("HARBOR_USERNAME"), getEnv("HARBOR_PASSWORD"),
+        getEnv("HARBOR_CA_FILE"), timeoutMs)
+    else:
+      dockerConfigPath = getEnv("HARBOR_DOCKERCONFIG")
+      harborReq = newHarborRequester(
+        proc(): string {.gcsafe.} = {.cast(gcsafe).}: pullAuth.header,
+        getEnv("HARBOR_CA_FILE"), timeoutMs)
   except KubeError as e:
     stderr.writeLine(e.msg & ". imagepin runs inside a cluster.")
     quit(2)

@@ -25,7 +25,7 @@ task buildPinner, "Builds the release binary":
 task test, "Runs the tests and writes JUnit XML to build/test-results":
   mkDir "build/test-results"
   exec "nimble buildPinner"   # t_readme runs the binary
-  for t in ["t_imageref", "t_kube", "t_harbor", "t_pinner", "t_docs", "t_readme"]:
+  for t in ["t_imageref", "t_kube", "t_harbor", "t_pullsecret", "t_pinner", "t_docs", "t_readme"]:
     exec "nim c -r -d:ssl --threads:on --mm:orc --path:src --nimcache:build/nimcache/" & t &
       " --out:build/" & t & " tests/" & t & ".nim --xml:build/test-results/" & t & ".xml"
 

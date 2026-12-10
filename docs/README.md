@@ -11,4 +11,5 @@
 | [troubleshooting.md](troubleshooting.md) | how-to (by message) | a log line or an alert fired |
 | [faq.md](faq.md) | explanation (short answers) | questions that come up |
 | [status.md](status.md) | reference | what was run, on what, and when |
-| [testing.md](testing.md) | how-to | run and extend the tests |
+| [testing.md](testing.md) | how-to | run and extend the tests, make a release |
+| [../CHANGELOG.md](../CHANGELOG.md) | reference | what changed in each release |

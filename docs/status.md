@@ -1,6 +1,6 @@
 # Status
 
-_Kind: reference._ Version 0.1.0, not released. Dates are absolute.
+_Kind: reference._ Version 0.1.0 (tag `v0.1.0`); no release published yet. Dates are absolute.
 
 ## Run on 2026-12-06
 
@@ -73,6 +73,18 @@ Harbor v2.15.4 (the official Helm chart 1.19.4), minimal: no Trivy, no metrics, 
 | **The cost of one tag per repository** | in the repository with two images in use, the image that did not get the tag was removed by the same retention run (the image of the CronJob). Documented in the FAQ and how it works |
 
 Not covered by this run, see below: HTTPS to Harbor, rules by age or by pull, a Harbor behind a proxy that closes connections, a large repository, garbage collection after retention, and other Harbor versions.
+
+## Release workflow, added on 2026-12-08
+
+`.github/workflows/release.yml` (see [testing](testing.md#release)). What was run on 2026-12-08, on the workstation:
+
+| What | Result |
+|---|---|
+| `tools/test_release.py`: 11 tests of `tools/release.py` (tag form, versions in `imagepin.nimble` and `Chart.yaml`, the CHANGELOG section, the branch check, the digest of `helm push`), with fakes for git and helm | pass; results read from the JUnit XML |
+| `tools/release.py check --tag v0.1.0` on this repository, with the real git | pass |
+| `helm package helm/imagepin` | makes `imagepin-0.1.0.tgz` |
+
+Not run: the workflow itself on GitHub (no tag has triggered it yet), `helm push` and its `Digest:` line against a real registry, the signing with cosign, `actionlint`.
 
 ## Not run
 

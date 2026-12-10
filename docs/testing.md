@@ -28,4 +28,19 @@ The scripts in `tests/` are Python (no bash). Ports that the e2e script chooses 
 | `chart` | `helm lint`, and the rule tests of the alerts (`tests/alerts/run.py`, results read from its XML) with promtool 3.13.6 (downloaded, and checked against a pinned sha256) |
 | `image` | `docker build`, and the image must stop with exit code 2 when it starts without settings |
 
+`test` also runs `tools/test_release.py` (the tests of `tools/release.py`, results read from their XML).
+
+## Release
+
+`.github/workflows/release.yml` runs when a tag `vX.Y.Z` is pushed:
+
+1. all jobs of `ci.yml` (it is called as a reusable workflow);
+2. `tools/release.py check`: the tag is on `main`, its version equals the one in `imagepin.nimble` and the `version` and `appVersion` of `helm/imagepin/Chart.yaml`, and `CHANGELOG.md` has a section `## X.Y.Z - date`, which becomes the release notes;
+3. the image `ghcr.io/zystem/imagepin:X.Y.Z` (linux/amd64, with SBOM and provenance), which must stop with exit code 2 without settings;
+4. the chart `oci://ghcr.io/zystem/charts/imagepin` (`tools/release.py chart`);
+5. keyless Sigstore signatures of the image and the chart, a build provenance attestation of the image, a signed `SHA256SUMS` of the chart package;
+6. a GitHub release with the chart package and the checksums.
+
+To release: raise the version in `imagepin.nimble` and `Chart.yaml`, add the CHANGELOG section, merge, then tag the merge commit on `main` and push the tag. Not run yet on GitHub (see [status](status.md)).
+
 `scorecard.yml` runs the OpenSSF Scorecard. The actions are pinned by commit.

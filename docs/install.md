@@ -2,13 +2,25 @@
 
 _Kind: how-to._ Prepare Harbor first: [Harbor setup](harbor-setup.md).
 
-## 1. Build and publish the image
+## 1. Get the image
+
+A release (a tag `vX.Y.Z`) publishes the image `ghcr.io/zystem/imagepin:X.Y.Z` (linux/amd64 only) and the chart `oci://ghcr.io/zystem/charts/imagepin`, both signed with Sigstore by the release workflow. No release has been published yet (see [status](status.md)); until then build the image yourself:
 
 ```bash
 docker build -t ghcr.io/zystem/imagepin:0.1.0 .
 ```
 
 Push it to a registry that the cluster can pull from (not necessarily Harbor; if it is Harbor, the image of imagepin is itself pinned by imagepin once it runs).
+
+To check the signature of a published image (not run yet, as no release exists):
+
+```bash
+cosign verify ghcr.io/zystem/imagepin:0.1.0 \
+  --certificate-identity-regexp '^https://github.com/zystem/imagepin/.github/workflows/release.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+The same command with `ghcr.io/zystem/charts/imagepin:0.1.0` checks the chart. A published chart is installed with `oci://ghcr.io/zystem/charts/imagepin --version 0.1.0` in place of `helm/imagepin` below.
 
 ## 2. Install the chart
 
@@ -30,7 +42,7 @@ helm upgrade --install imagepin helm/imagepin --namespace imagepin --create-name
 kubectl -n imagepin logs deploy/imagepin-imagepin
 ```
 
-Lines like `dry run: would add tag imagepin-prod-1-… to project/repo@sha256:…` are what it would write. Lines starting with `ERROR` need a look: see [troubleshooting](troubleshooting.md). `cycle done: in use=… pinned=… missing=… failed=…` closes each cycle.
+Lines like `dry run: would …` (add or move the tag `imagepin-prod-1` in `project/repo`) are what it would write. Lines starting with `ERROR` need a look: see [troubleshooting](troubleshooting.md). `cycle done: in use=… pinned=… missing=… failed=…` closes each cycle.
 
 ## 4. Switch the dry run off
 

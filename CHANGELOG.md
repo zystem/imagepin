@@ -2,6 +2,10 @@
 
 Each release has a section `## X.Y.Z - YYYY-MM-DD`. The release workflow takes the section of the tag as the notes of the GitHub release, and stops when there is none.
 
+## Unreleased
+
+- The chart no longer creates the PodMonitor and the PrometheusRule by default (`podMonitor.enabled` and `prometheusRule.enabled` are `false`); set them to `true` when the Prometheus Operator runs in the cluster. `/metrics` is served as before.
+
 ## 0.1.0 - 2026-12-08
 
 First release.

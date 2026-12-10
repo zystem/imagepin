@@ -38,7 +38,7 @@ _Kind: how-to, by message._ Find the line of the log (`kubectl -n imagepin logs 
 
 ### ImagePinDown
 
-No metrics of this cluster for 15 minutes. Is the Pod running (`kubectl -n imagepin get pods`)? Is the PodMonitor picked up by Prometheus (its `labels` must match what your Prometheus selects: `podMonitor.labels`)? While it is down, nothing is pinned, and nothing is removed.
+No metrics of this cluster for 15 minutes. Is the Pod running (`kubectl -n imagepin get pods`)? Is `podMonitor.enabled` set (it is off by default), and is the PodMonitor picked up by Prometheus (its `labels` must match what your Prometheus selects: `podMonitor.labels`)? While it is down, nothing is pinned, and nothing is removed.
 
 ### ImagePinCycleStale
 

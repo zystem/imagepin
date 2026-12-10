@@ -4,7 +4,7 @@ _Kind: how-to._ Prepare Harbor first: [Harbor setup](harbor-setup.md).
 
 ## 1. Get the image
 
-A release (a tag `vX.Y.Z`) publishes the image `ghcr.io/zystem/imagepin:X.Y.Z` (linux/amd64 only) and the chart `oci://ghcr.io/zystem/charts/imagepin`, both signed with Sigstore by the release workflow. No release has been published yet (see [status](status.md)); until then build the image yourself:
+A release (a tag `vX.Y.Z`) publishes the image `ghcr.io/zystem/imagepin:X.Y.Z` (linux/amd64 only) and the chart `oci://ghcr.io/zystem/charts/imagepin`, both signed with Sigstore by the release workflow. Version 0.1.0 is published (see [status](status.md)). To build the image yourself:
 
 ```bash
 docker build -t ghcr.io/zystem/imagepin:0.1.0 .
@@ -12,7 +12,7 @@ docker build -t ghcr.io/zystem/imagepin:0.1.0 .
 
 Push it to a registry that the cluster can pull from (not necessarily Harbor; if it is Harbor, the image of imagepin is itself pinned by imagepin once it runs).
 
-To check the signature of a published image (not run yet, as no release exists):
+To check the signature of a published image (run on 2026-12-10 for 0.1.0, it passes):
 
 ```bash
 cosign verify ghcr.io/zystem/imagepin:0.1.0 \

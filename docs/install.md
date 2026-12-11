@@ -12,7 +12,7 @@ docker build -t ghcr.io/zystem/imagepin:0.2.2 .
 
 Push it to a registry that the cluster can pull from (not necessarily Harbor; if it is Harbor, the image of imagepin is itself pinned by imagepin once it runs).
 
-To check the signature of a published image (run for 0.1.0, 0.2.0 and 0.2.1, it passed; not run for 0.2.2 yet):
+To check the signature of a published image (run for 0.1.0, 0.2.0, 0.2.1 and 0.2.2, it passed):
 
 ```bash
 cosign verify ghcr.io/zystem/imagepin:0.2.2 \

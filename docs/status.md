@@ -1,6 +1,6 @@
 # Status
 
-_Kind: reference._ Version 0.2.2; 0.2.1 and 0.2.0 were released on 2026-12-11, 0.1.0 on 2026-12-10. Dates are absolute.
+_Kind: reference._ Version 0.2.2, released on 2026-12-11 with 0.2.1 and 0.2.0 before it, 0.1.0 on 2026-12-10. Dates are absolute.
 
 ## Run on 2026-12-06
 
@@ -103,6 +103,10 @@ Not run: `cosign verify-attestation` of the provenance. The chart in a cluster: 
 ## Release 0.2.1, run on 2026-12-11
 
 The tag `v0.2.1` on the merge commit of the change (run 48685366018, all steps green). From the workstation with an empty Docker config (no login): the image and the chart of 0.2.1 can be pulled, so both are public; `cosign verify` with the identity of the workflow passes for both; the image without settings exits with code 2 and names `CLUSTER_NAME`.
+
+## Release 0.2.2, run on 2026-12-11
+
+The tag `v0.2.2` on the merge commit of the version bump (run 48690315876, all steps green). From the workstation with an empty Docker config (no login): the image and the chart of 0.2.2 can be pulled, so both are public; `cosign verify` with the identity of the workflow passes for both; the image without settings exits with code 2. This release does not read history (old ReplicaSets, ended Jobs and Pods); the tests of that rule are in `t_kube` and `t_pinner`.
 
 ## Run in a real cluster on 2026-12-11
 

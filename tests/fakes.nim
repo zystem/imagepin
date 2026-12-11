@@ -62,10 +62,26 @@ proc workloadJson*(ns, name: string; images: seq[string]): string =
   """{"metadata":{"namespace":"""" & ns & """","name":"""" & name &
     """"},"spec":{"template":{"spec":""" & templateSpec(images) & "}}}"
 
-proc cronJobJson*(ns, name: string; images: seq[string]): string =
+proc replicaSetJson*(ns, name: string; replicas: int; images: seq[string]): string =
+  """{"metadata":{"namespace":"""" & ns & """","name":"""" & name &
+    """"},"spec":{"replicas":""" & $replicas & ""","template":{"spec":""" & templateSpec(images) & "}}}"
+
+proc jobJson*(ns, name: string; images: seq[string]; completionTime = ""; failedAt = ""): string =
+  ## completionTime: when the Job succeeded; failedAt: when it got the condition Failed; both empty: it has not ended
+  var status = ""
+  if completionTime.len > 0:
+    status = ""","status":{"completionTime":"""" & completionTime & """"}"""
+  elif failedAt.len > 0:
+    status = ""","status":{"conditions":[{"type":"Failed","status":"True","lastTransitionTime":"""" & failedAt & """"}]}"""
+  """{"metadata":{"namespace":"""" & ns & """","name":"""" & name &
+    """"},"spec":{"template":{"spec":""" & templateSpec(images) & "}}" & status & "}"
+
+proc cronJobJson*(ns, name: string; images: seq[string]; running = false): string =
+  ## running: a Job of this CronJob is active now (`status.active`); else it has never run
+  let status = if running: ""","status":{"active":[{"name":"""" & name & """-1"}]}""" else: ""
   """{"metadata":{"namespace":"""" & ns & """","name":"""" & name &
     """"},"spec":{"jobTemplate":{"spec":{"template":{"spec":""" &
-    templateSpec(images) & "}}}}}"
+    templateSpec(images) & "}}}}" & status & "}"
 
 # ---- Harbor ----
 

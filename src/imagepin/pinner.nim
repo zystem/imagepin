@@ -55,6 +55,7 @@ type
     cycles*: int64
     last*: CycleStats
     lastSuccess*: float
+    lastCycleStart*: float     ## the start of the cycle before: Jobs that ended earlier are history
 
 proc pinKey(project, repo: string): string =
   project & "/" & repo
@@ -130,9 +131,12 @@ proc runCycle*(cfg: Config; kube: Client; harborReq: Requester; state: var Pinne
     now: float): CycleStats =
   result.startedAt = now
   # 1. the images of the cluster
+  # Jobs that ended before the last pass are history. At the first pass nothing is known of what
+  # ended before the start, and that is not wanted: only the Jobs that have not ended.
+  let since = if state.lastCycleStart > 0: state.lastCycleStart else: now
   var uses: seq[ImageUse]
   for source in cfg.sources:
-    let r = listSource(kube, source, uses)
+    let r = listSource(kube, source, uses, since)
     result.sources.add r
     if r.source == sPods:
       result.pods = r.objects
@@ -286,6 +290,7 @@ proc runCycle*(cfg: Config; kube: Client; harborReq: Requester; state: var Pinne
 proc finishCycle*(state: var PinnerState; stats: CycleStats; endedAt: float) =
   inc state.cycles
   state.last = stats
+  state.lastCycleStart = stats.startedAt
   state.last.durationSeconds = endedAt - stats.startedAt
   if not stats.incompleteSources() and stats.failed == 0:
     state.lastSuccess = endedAt

@@ -51,7 +51,7 @@ suite "pinning":
     let k = newFakeKube()
     k.pages[sPods] = @[listJson(@[podJson("n", "p", @[("harbor.test/team/web:1", "")])])]
     k.pages[sCronJobs] = @[listJson(@[cronJobJson("n", "nightly", @["harbor.test/team/job:7"])])]
-    k.pages[sDeployments] = @[listJson(@[workloadJson("n", "idle", @["harbor.test/team/idle:3"])])]
+    k.pages[sDeployments] = @[listJson(@[replicaSetJson("n", "idle", 0, @["harbor.test/team/idle:3"])])]
     let h = newFakeHarbor()
     h.add("team", "web", digestOf(1), @["1"])
     h.add("team", "job", digestOf(2), @["7"])
@@ -64,7 +64,7 @@ suite "pinning":
 
   test "a tag is resolved to the digest it has now":
     let k = newFakeKube()
-    k.pages[sCronJobs] = @[listJson(@[cronJobJson("n", "j", @["harbor.test/team/job:7"])])]
+    k.pages[sCronJobs] = @[listJson(@[cronJobJson("n", "j", @["harbor.test/team/job:7"], running = true)])]
     let h = newFakeHarbor()
     h.add("team", "job", digestOf(9), @["7"])
     var st: PinnerState
@@ -163,7 +163,7 @@ suite "pinning":
   test "two images of one repository run: the tag goes to the one pushed first, the other is counted":
     let k = newFakeKube()
     k.pages[sDeployments] = @[listJson(@[workloadJson("n", "d", @["harbor.test/team/app:v2"])])]
-    k.pages[sCronJobs] = @[listJson(@[cronJobJson("n", "c", @["harbor.test/team/app:v1"])])]
+    k.pages[sCronJobs] = @[listJson(@[cronJobJson("n", "c", @["harbor.test/team/app:v1"], running = true)])]
     let h = newFakeHarbor()
     h.add("team", "app", digestOf(1), @["v1"], "2026-01-01T00:00:00.000Z")
     h.add("team", "app", digestOf(2), @["v2"], "2026-02-01T00:00:00.000Z")
@@ -385,3 +385,59 @@ suite "a Harbor URL that answers with its web page":
     check stats.created == 0
     check stats.pinned == 0
     check stats.missing.len == 0
+
+suite "old ReplicaSets":
+  test "images of ReplicaSets with 0 replicas are neither pinned nor reported missing":
+    let k = newFakeKube()
+    k.pages[sPods] = @[listJson(@[podJson("n", "p", @[("harbor.test/team/app:2", "")])])]
+    k.pages[sReplicaSets] = @[listJson(@[
+      replicaSetJson("n", "app-old", 0, @["harbor.test/team/app:1", "harbor.test/team/gone:1"]),
+      replicaSetJson("n", "app-new", 1, @["harbor.test/team/app:2"])])]
+    let h = newFakeHarbor()
+    h.add("team", "app", digestOf(1), @["1"])
+    h.add("team", "app", digestOf(2), @["2"], "2026-02-01T00:00:00.000Z")
+    var st: PinnerState
+    let s = run(config(), k, h, st, 1000)
+    check s.imagesInUse == 1
+    check s.missing.len == 0
+    check s.failed == 0
+    check s.pinned == 1
+    check s.unpinned == 0
+    check pin in h.tagsOf("team", "app", digestOf(2))
+    check pin notin h.tagsOf("team", "app", digestOf(1))
+
+suite "old Jobs":
+  proc cycle(k: FakeKube; h: FakeHarbor; st: var PinnerState; now: float): CycleStats =
+    var c = config()
+    c.sources = @[sJobs]
+    run(c, k, h, st, now)
+
+  test "the first pass reads only Jobs that have not ended; the next one, those that ended since the last pass":
+    let k = newFakeKube()
+    k.pages[sJobs] = @[listJson(@[
+      jobJson("n", "running", @["harbor.test/team/live:1"]),
+      jobJson("n", "old-done", @["harbor.test/team/old:1"], completionTime = "2027-01-01T00:00:00Z"),
+      jobJson("n", "old-failed", @["harbor.test/team/oldf:1"], failedAt = "2027-01-01T00:00:00Z")])]
+    let h = newFakeHarbor()
+    h.add("team", "live", digestOf(1), @["1"])
+    h.add("team", "old", digestOf(2), @["1"])
+    h.add("team", "oldf", digestOf(3), @["1"])
+    h.add("team", "quick", digestOf(4), @["1"])
+    var st: PinnerState
+    let t0 = 1_800_000_000.0      # 2027-01-15T08:00:00Z
+    let s1 = cycle(k, h, st, t0)
+    check s1.imagesInUse == 1
+    finishCycle(st, s1, t0 + 1)
+    # between the passes a Job started and ended: the next pass sees it, and still not the old ones
+    k.pages[sJobs] = @[listJson(@[
+      jobJson("n", "running", @["harbor.test/team/live:1"]),
+      jobJson("n", "old-done", @["harbor.test/team/old:1"], completionTime = "2027-01-01T00:00:00Z"),
+      jobJson("n", "quick", @["harbor.test/team/quick:1"], completionTime = "2027-01-15T08:02:00Z")])]
+    let s2 = cycle(k, h, st, t0 + 300)
+    check s2.imagesInUse == 2
+    check pin in h.tagsOf("team", "quick", digestOf(4))
+    check pin notin h.tagsOf("team", "old", digestOf(2))
+    # and then it is history too
+    finishCycle(st, s2, t0 + 301)
+    let s3 = cycle(k, h, st, t0 + 600)
+    check s3.imagesInUse == 1

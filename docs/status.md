@@ -1,6 +1,6 @@
 # Status
 
-_Kind: reference._ Version 0.2.1; 0.2.0 was released on 2026-12-11, 0.1.0 on 2026-12-10. Dates are absolute.
+_Kind: reference._ Version 0.2.2; 0.2.1 and 0.2.0 were released on 2026-12-11, 0.1.0 on 2026-12-10. Dates are absolute.
 
 ## Run on 2026-12-06
 
@@ -99,6 +99,10 @@ Not run: a pull secret in `.dockercfg` format (not read: only `kubernetes.io/doc
 The tag `v0.2.0` on the merge commit of the version bump; the release workflow (run 48680045482) went green in all steps. Then, from the workstation with an empty Docker config (no login): `crane digest` of the image `ghcr.io/zystem/imagepin:0.2.0` and of the chart `ghcr.io/zystem/charts/imagepin:0.2.0` answers, so both are public; `cosign verify` with the identity of the workflow passes for both; the image without settings exits with code 2; `helm template` of the published chart with `harbor.pullSecret=harbor-pull` renders the image `0.2.0`, the variable `HARBOR_DOCKERCONFIG` and the Secret volume `harbor-pull`.
 
 Not run: `cosign verify-attestation` of the provenance. The chart in a cluster: see the run of 2026-12-11 below.
+
+## Release 0.2.1, run on 2026-12-11
+
+The tag `v0.2.1` on the merge commit of the change (run 48685366018, all steps green). From the workstation with an empty Docker config (no login): the image and the chart of 0.2.1 can be pulled, so both are public; `cosign verify` with the identity of the workflow passes for both; the image without settings exits with code 2 and names `CLUSTER_NAME`.
 
 ## Run in a real cluster on 2026-12-11
 

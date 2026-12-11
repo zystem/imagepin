@@ -1,6 +1,6 @@
 # Status
 
-_Kind: reference._ Version 0.2.0; 0.1.0 was released on 2026-12-10. The run of the release workflow for 0.2.0 is recorded here after the tag is pushed. Dates are absolute.
+_Kind: reference._ Version 0.2.0; 0.1.0 was released on 2026-12-10. Dates are absolute.
 
 ## Run on 2026-12-06
 
@@ -92,7 +92,13 @@ Not run: the image or the chart in a cluster (`helm install` from `oci://ghcr.io
 
 On the workstation: `tests/t_pullsecret.nim` (13 tests: the host of an `auths` key, `auth` and `username`/`password` entries, several entries, bad base64, a missing file, a file that is not JSON, a file without the host, a rotated file, no password in an error); the e2e run with a fake Harbor that answers 401 to any request without the login, and the login only in a docker config file (17 checks, the new one: every request carried it and none was denied); `helm template` of the chart in six cases (no login: nothing is mounted; `harbor.pullSecret`, first of `imagePullSecrets`, both (the first wins); `harbor.username`: a Secret; `harbor.existingSecret`).
 
-Not run: in a real cluster (the kubelet mounting the Secret as a file, `optional: true` with a missing Secret, the file appearing after the Secret is created, the rotation of a mounted Secret), with a real Harbor account that is a pull secret, and a pull secret in `.dockercfg` format (not read: only `kubernetes.io/dockerconfigjson`).
+Not run (still true after the release): in a real cluster (the kubelet mounting the Secret as a file, `optional: true` with a missing Secret, the file appearing after the Secret is created, the rotation of a mounted Secret), with a real Harbor account that is a pull secret, and a pull secret in `.dockercfg` format (not read: only `kubernetes.io/dockerconfigjson`).
+
+## Release 0.2.0, run on 2026-12-11
+
+The tag `v0.2.0` on the merge commit of the version bump; the release workflow (run 48680045482) went green in all steps. Then, from the workstation with an empty Docker config (no login): `crane digest` of the image `ghcr.io/zystem/imagepin:0.2.0` and of the chart `ghcr.io/zystem/charts/imagepin:0.2.0` answers, so both are public; `cosign verify` with the identity of the workflow passes for both; the image without settings exits with code 2; `helm template` of the published chart with `harbor.pullSecret=harbor-pull` renders the image `0.2.0`, the variable `HARBOR_DOCKERCONFIG` and the Secret volume `harbor-pull`.
+
+Not run: the chart installed in a cluster (so the mounting of the pull secret by the kubelet, the `optional` volume and the rotation were not seen), `cosign verify-attestation` of the provenance.
 
 ## Not run
 

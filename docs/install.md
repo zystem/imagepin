@@ -4,34 +4,34 @@ _Kind: how-to._ Prepare Harbor first: [Harbor setup](harbor-setup.md).
 
 ## 1. Get the image
 
-A release (a tag `vX.Y.Z`) publishes the image `ghcr.io/zystem/imagepin:X.Y.Z` (linux/amd64 only) and the chart `oci://ghcr.io/zystem/charts/imagepin`, both signed with Sigstore by the release workflow. Version 0.1.0 is published (see [status](status.md)). To build the image yourself:
+A release (a tag `vX.Y.Z`) publishes the image `ghcr.io/zystem/imagepin:X.Y.Z` (linux/amd64 only) and the chart `oci://ghcr.io/zystem/charts/imagepin`, both signed with Sigstore by the release workflow. The versions are in [CHANGELOG.md](../CHANGELOG.md); what was run is in [status](status.md). To build the image yourself:
 
 ```bash
-docker build -t ghcr.io/zystem/imagepin:0.1.0 .
+docker build -t ghcr.io/zystem/imagepin:0.2.0 .
 ```
 
 Push it to a registry that the cluster can pull from (not necessarily Harbor; if it is Harbor, the image of imagepin is itself pinned by imagepin once it runs).
 
-To check the signature of a published image (run on 2026-12-10 for 0.1.0, it passes):
+To check the signature of a published image (run for 0.1.0 on 2026-12-10, it passed; not run for 0.2.0 yet):
 
 ```bash
-cosign verify ghcr.io/zystem/imagepin:0.1.0 \
+cosign verify ghcr.io/zystem/imagepin:0.2.0 \
   --certificate-identity-regexp '^https://github.com/zystem/imagepin/.github/workflows/release.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-The same command with `ghcr.io/zystem/charts/imagepin:0.1.0` checks the chart.
+The same command with `ghcr.io/zystem/charts/imagepin:0.2.0` checks the chart.
 
 ## 2. Install the chart
 
 Required values: `clusterName`, `harbor.apiUrl` and the login of Harbor (below).
 
-The login of Harbor is an **image pull secret** (a Secret of type `kubernetes.io/dockerconfigjson` with an entry for the Harbor host) in the namespace of imagepin: give its name as `harbor.pullSecret`, or the first of the chart value `imagePullSecrets` is used. The chart mounts it into the Pod as a file; the kubelet reads it and keeps it up to date, so imagepin needs **no right to read Secrets** and no Role is made. The account must have the four rights of [Harbor setup](harbor-setup.md), not only pull. If the Secret does not exist (yet), the Pod still starts: imagepin logs `no Harbor login` and tries again every cycle. **Not in 0.1.0**: there give `harbor.existingSecret` (keys `HARBOR_USERNAME` and `HARBOR_PASSWORD`) or `harbor.username` and `harbor.password`; they work in later versions too and then the pull secret is not mounted.
+The login of Harbor is an **image pull secret** (a Secret of type `kubernetes.io/dockerconfigjson` with an entry for the Harbor host) in the namespace of imagepin: give its name as `harbor.pullSecret`, or the first of the chart value `imagePullSecrets` is used. The chart mounts it into the Pod as a file; the kubelet reads it and keeps it up to date, so imagepin needs **no right to read Secrets** and no Role is made. The account must have the four rights of [Harbor setup](harbor-setup.md), not only pull. If the Secret does not exist (yet), the Pod still starts: imagepin logs `no Harbor login` and tries again every cycle. Instead you can give `harbor.existingSecret` (keys `HARBOR_USERNAME` and `HARBOR_PASSWORD`) or `harbor.username` and `harbor.password`; then the pull secret is not mounted.
 
-Start with a dry run, which reads everything and writes nothing. From the published chart (needs no login; `helm template` of it with these values was run on 2026-12-10 and renders the image `ghcr.io/zystem/imagepin:0.1.0`; the install itself was not run):
+Start with a dry run, which reads everything and writes nothing. From the published chart (it needs no login to pull; the install itself was not run):
 
 ```bash
-helm upgrade --install imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.1.0 \
+helm upgrade --install imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.2.0 \
   --namespace imagepin --create-namespace \
   --set clusterName=prod-1 \
   --set harbor.apiUrl=https://harbor.example/api/v2.0 \
@@ -39,7 +39,7 @@ helm upgrade --install imagepin oci://ghcr.io/zystem/charts/imagepin --version 0
   --set dryRun=true
 ```
 
-Chart 0.1.0 also creates a PodMonitor and a PrometheusRule; without the Prometheus Operator CRDs add `--set podMonitor.enabled=false --set prometheusRule.enabled=false`. (The next version has both off by default.)
+The PodMonitor and the PrometheusRule are made only with `--set podMonitor.enabled=true --set prometheusRule.enabled=true`; they need the Prometheus Operator CRDs.
 
 From a checkout of the repository, use `helm/imagepin` in place of the `oci://` address and drop `--version`.
 
@@ -54,7 +54,7 @@ Lines like `dry run: would …` (add or move the tag `imagepin-prod-1` in `proje
 ## 4. Switch the dry run off
 
 ```bash
-helm upgrade imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.1.0 \
+helm upgrade imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.2.0 \
   --namespace imagepin --reuse-values --set dryRun=false
 ```
 

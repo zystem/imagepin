@@ -2,10 +2,15 @@
 
 Each release has a section `## X.Y.Z - YYYY-MM-DD`. The release workflow takes the section of the tag as the notes of the GitHub release, and stops when there is none.
 
-## Unreleased
+## 0.2.0 - 2026-12-11
 
-- The login of Harbor can be an image pull secret: the chart value `harbor.pullSecret` (or the first of `imagePullSecrets`) names a Secret of type `kubernetes.io/dockerconfigjson` in the namespace; it is mounted into the Pod (`HARBOR_DOCKERCONFIG`) and read again every cycle. imagepin needs no right to read Secrets. `harbor.existingSecret` and `harbor.username`/`harbor.password` still work and take precedence. The chart no longer makes an empty Secret when no login is given.
-- The chart no longer creates the PodMonitor and the PrometheusRule by default (`podMonitor.enabled` and `prometheusRule.enabled` are `false`); set them to `true` when the Prometheus Operator runs in the cluster. `/metrics` is served as before.
+Read before you upgrade from 0.1.0: the chart changed.
+
+- **The login of Harbor can be an image pull secret.** The chart value `harbor.pullSecret` (or the first of `imagePullSecrets`) names a Secret of type `kubernetes.io/dockerconfigjson` in the namespace; it is mounted into the Pod (`HARBOR_DOCKERCONFIG`, `optional`, so a missing Secret does not stop the Pod) and read again every cycle. imagepin needs no right to read Secrets. `harbor.existingSecret` and `harbor.username`/`harbor.password` still work and take precedence.
+- **No empty Secret.** When no login is given at all, the chart no longer makes a Secret with empty values; imagepin then logs `no Harbor login` and calls Harbor without one.
+- **No monitors by default.** The PodMonitor and the PrometheusRule are made only when `podMonitor.enabled` and `prometheusRule.enabled` are `true`. `/metrics` is served as before. If you relied on the old default, set both to `true`.
+- New settings `HARBOR_DOCKERCONFIG` (the chart sets it).
+- The README starts with the install in a cluster (`helm upgrade --install … oci://ghcr.io/…`).
 
 ## 0.1.0 - 2026-12-08
 

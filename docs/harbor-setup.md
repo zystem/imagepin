@@ -14,7 +14,7 @@ imagepin needs these rights, in every project whose images run in the cluster (a
 | tag: create | adding the pin |
 | tag: delete | taking the pin off an image (a move is a delete and a create) |
 
-Where the login goes: an image pull secret (type `kubernetes.io/dockerconfigjson`, with an entry for the Harbor host) in the namespace of imagepin, named in `harbor.pullSecret` (or the first of `imagePullSecrets`). The chart mounts it, so imagepin needs no right to read Secrets. That account needs these rights, not only pull. Not in 0.1.0: there put the name and the secret of the robot in a Kubernetes Secret with the keys `HARBOR_USERNAME` and `HARBOR_PASSWORD` and give it as `harbor.existingSecret`.
+Where the login goes: an image pull secret (type `kubernetes.io/dockerconfigjson`, with an entry for the Harbor host) in the namespace of imagepin, named in `harbor.pullSecret` (or the first of `imagePullSecrets`). The chart mounts it, so imagepin needs no right to read Secrets. That account needs these rights, not only pull. Or put the name and the secret of the robot in a Kubernetes Secret with the keys `HARBOR_USERNAME` and `HARBOR_PASSWORD` and give it as `harbor.existingSecret`.
 
 ## 2. A retention rule that keeps the pins
 

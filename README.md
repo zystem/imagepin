@@ -34,7 +34,7 @@ Pods show what runs now. The templates of the other kinds show what will run: a 
 The chart and the image are public and signed. You need a robot account in Harbor first: [Harbor setup](docs/harbor-setup.md), step 1. Start with a dry run, which reads everything and writes nothing:
 
 ```bash
-helm upgrade --install imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.1.0 \
+helm upgrade --install imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.2.0 \
   --namespace imagepin --create-namespace \
   --set clusterName=prod-1 \
   --set harbor.apiUrl=https://harbor.example/api/v2.0 \
@@ -42,7 +42,7 @@ helm upgrade --install imagepin oci://ghcr.io/zystem/charts/imagepin --version 0
   --set dryRun=true
 ```
 
-`clusterName` becomes the name of the tag (`imagepin-prod-1`; `pinTag` sets another one). `harbor.pullSecret` is the name of an image pull secret (type `kubernetes.io/dockerconfigjson`) in this namespace that holds the login of Harbor: the chart mounts it, so imagepin needs no right to read Secrets. That account needs the rights of [Harbor setup](docs/harbor-setup.md), not only pull. **Not in 0.1.0**: there use `--set harbor.existingSecret=<a Secret with HARBOR_USERNAME and HARBOR_PASSWORD>` instead. Chart 0.1.0 also creates a PodMonitor and a PrometheusRule: without the Prometheus Operator CRDs add `--set podMonitor.enabled=false --set prometheusRule.enabled=false`.
+`clusterName` becomes the name of the tag (`imagepin-prod-1`; `pinTag` sets another one). `harbor.pullSecret` is the name of an image pull secret (type `kubernetes.io/dockerconfigjson`) in this namespace that holds the login of Harbor: the chart mounts it, so imagepin needs no right to read Secrets. That account needs the rights of [Harbor setup](docs/harbor-setup.md), not only pull. Instead of it you can give `harbor.existingSecret` (a Secret with `HARBOR_USERNAME` and `HARBOR_PASSWORD`). The PodMonitor and the PrometheusRule are made only with `--set podMonitor.enabled=true --set prometheusRule.enabled=true` (they need the Prometheus Operator CRDs).
 
 See what it would do:
 
@@ -53,7 +53,7 @@ kubectl -n imagepin logs deploy/imagepin-imagepin
 Lines `dry run: would …` are the writes; `cycle done: in use=… pinned=… missing=… failed=…` closes each cycle. Then switch the dry run off:
 
 ```bash
-helm upgrade imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.1.0 \
+helm upgrade imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.2.0 \
   --namespace imagepin --reuse-values --set dryRun=false
 ```
 
@@ -138,7 +138,7 @@ All pages are listed, with their kind, in [docs/README.md](docs/README.md).
 
 ## Status
 
-Version 0.1.0, released on 2026-12-10: the image `ghcr.io/zystem/imagepin:0.1.0` and the chart `oci://ghcr.io/zystem/charts/imagepin`, both signed, see [install](docs/install.md). Changes: [CHANGELOG.md](CHANGELOG.md). See [status](docs/status.md) for what was run and what was not. In short: unit tests and the fake-cluster run pass; it was run against a real API server (k3s) and a real Harbor 2.15.4, over TLS to the API server and plain HTTP to Harbor; it was not run as a Pod in a real cluster, and not against Harbor over HTTPS.
+Version 0.2.0 (0.1.0 was released on 2026-12-10): the image `ghcr.io/zystem/imagepin:0.2.0` and the chart `oci://ghcr.io/zystem/charts/imagepin`, both signed, see [install](docs/install.md). Changes: [CHANGELOG.md](CHANGELOG.md). See [status](docs/status.md) for what was run and what was not. In short: unit tests and the fake-cluster run pass; it was run against a real API server (k3s) and a real Harbor 2.15.4, over TLS to the API server and plain HTTP to Harbor; it was not run as a Pod in a real cluster, and not against Harbor over HTTPS.
 
 ## License
 

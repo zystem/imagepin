@@ -1,6 +1,6 @@
 # Status
 
-_Kind: reference._ Version 0.1.0, released on 2026-12-10. Dates are absolute.
+_Kind: reference._ Version 0.2.0; 0.1.0 was released on 2026-12-10. The run of the release workflow for 0.2.0 is recorded here after the tag is pushed. Dates are absolute.
 
 ## Run on 2026-12-06
 

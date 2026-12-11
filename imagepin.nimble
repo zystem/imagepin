@@ -1,5 +1,5 @@
 # Package
-version       = "0.1.0"
+version       = "0.2.0"
 author        = "Andrii Zagriadskyi"
 description   = "Pins the images that run in a Kubernetes cluster in Harbor, so retention keeps them"
 license       = "MIT"

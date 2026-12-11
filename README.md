@@ -34,7 +34,7 @@ Pods show what runs now. The templates of the other kinds show what will run: a 
 The chart and the image are public and signed. You need a robot account in Harbor first: [Harbor setup](docs/harbor-setup.md), step 1. Start with a dry run, which reads everything and writes nothing:
 
 ```bash
-helm upgrade --install imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.2.0 \
+helm upgrade --install imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.2.1 \
   --namespace imagepin --create-namespace \
   --set clusterName=prod-1 \
   --set harbor.apiUrl=https://harbor.example/api/v2.0 \
@@ -47,13 +47,13 @@ helm upgrade --install imagepin oci://ghcr.io/zystem/charts/imagepin --version 0
 See what it would do:
 
 ```bash
-kubectl -n imagepin logs deploy/imagepin-imagepin
+kubectl -n imagepin logs deploy/imagepin
 ```
 
 Lines `dry run: would …` are the writes; `cycle done: in use=… pinned=… missing=… failed=…` closes each cycle. Then switch the dry run off:
 
 ```bash
-helm upgrade imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.2.0 \
+helm upgrade imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.2.1 \
   --namespace imagepin --reuse-values --set dryRun=false
 ```
 
@@ -138,7 +138,7 @@ All pages are listed, with their kind, in [docs/README.md](docs/README.md).
 
 ## Status
 
-Version 0.2.0 (0.1.0 was released on 2026-12-10): the image `ghcr.io/zystem/imagepin:0.2.0` and the chart `oci://ghcr.io/zystem/charts/imagepin`, both signed, see [install](docs/install.md). Changes: [CHANGELOG.md](CHANGELOG.md). See [status](docs/status.md) for what was run and what was not. In short: unit tests and the fake-cluster run pass; it was run against a real API server (k3s) and a real Harbor 2.15.4, over TLS to the API server and plain HTTP to Harbor; it was not run as a Pod in a real cluster, and not against Harbor over HTTPS.
+Version 0.2.1 (0.2.0 was released on 2026-12-11): the image `ghcr.io/zystem/imagepin:0.2.1` and the chart `oci://ghcr.io/zystem/charts/imagepin`, both signed, see [install](docs/install.md). Changes: [CHANGELOG.md](CHANGELOG.md). See [status](docs/status.md) for what was run and what was not. In short: unit tests and the fake-cluster run pass; it was run against a real API server (k3s) and a real Harbor 2.15.4, over TLS to the API server and plain HTTP to Harbor; it was not run as a Pod in a real cluster, and not against Harbor over HTTPS.
 
 ## License
 

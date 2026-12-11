@@ -1,6 +1,6 @@
 import kubeclient
 import unittest2
-import std/[strutils, tables, sequtils]
+import std/[strutils, tables, sequtils, httpclient]
 import ../src/imagepin/[pinner, kube, httpx, imageref]
 import fakes
 
@@ -372,3 +372,16 @@ suite "state":
     finishCycle(st, s, 2005)
     check st.lastSuccess == 1005
     check st.cycles == 2
+
+suite "a Harbor URL that answers with its web page":
+  test "every image fails once, nothing is written, the cycle goes on":
+    let k = newFakeKube()
+    k.pages[sPods] = @[listJson(@[podJson("a", "p", @[("harbor.test/team/x:1", ""), ("harbor.test/team/y:1", "")])])]
+    let page: Requester = proc(meth: HttpMethod; url, body: string): HttpResult {.gcsafe.} =
+      HttpResult(code: 200, body: "<!doctype html><html></html>")
+    var state: PinnerState
+    let stats = runCycle(config(), newClient("https://kube.test", k.requester()), page, state, 1000.0)
+    check stats.failed == 2
+    check stats.created == 0
+    check stats.pinned == 0
+    check stats.missing.len == 0

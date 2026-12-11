@@ -1,6 +1,6 @@
 # Status
 
-_Kind: reference._ Version 0.2.0; 0.1.0 was released on 2026-12-10. Dates are absolute.
+_Kind: reference._ Version 0.2.1; 0.2.0 was released on 2026-12-11, 0.1.0 on 2026-12-10. Dates are absolute.
 
 ## Run on 2026-12-06
 
@@ -86,19 +86,36 @@ Not covered by this run, see below: HTTPS to Harbor, rules by age or by pull, a 
 
 Run on GitHub on 2026-12-10, by the tag `v0.1.0` (moved to the merge commit of the workflow, as the first tag stood on a commit without it): the CI jobs, the checks of `tools/release.py`, the image and the chart pushed, signed and the release made, all steps green (run 48608977527). Then, from the workstation and with an empty Docker config (no login): `crane digest` of the image and of the chart answers, so both packages are public; `cosign verify` with the identity of the workflow passes for both; `docker run` of the pushed image without settings exits with code 2.
 
-Not run: the image or the chart in a cluster (`helm install` from `oci://ghcr.io/zystem/charts/imagepin`), `cosign verify-attestation` of the provenance, `actionlint`.
+Not run then: the chart in a cluster (done on 2026-12-11, see below), `cosign verify-attestation` of the provenance, `actionlint`.
 
 ## Login from the mounted pull secret, run on 2026-12-10
 
 On the workstation: `tests/t_pullsecret.nim` (13 tests: the host of an `auths` key, `auth` and `username`/`password` entries, several entries, bad base64, a missing file, a file that is not JSON, a file without the host, a rotated file, no password in an error); the e2e run with a fake Harbor that answers 401 to any request without the login, and the login only in a docker config file (17 checks, the new one: every request carried it and none was denied); `helm template` of the chart in six cases (no login: nothing is mounted; `harbor.pullSecret`, first of `imagePullSecrets`, both (the first wins); `harbor.username`: a Secret; `harbor.existingSecret`).
 
-Not run (still true after the release): in a real cluster (the kubelet mounting the Secret as a file, `optional: true` with a missing Secret, the file appearing after the Secret is created, the rotation of a mounted Secret), with a real Harbor account that is a pull secret, and a pull secret in `.dockercfg` format (not read: only `kubernetes.io/dockerconfigjson`).
+Not run: a pull secret in `.dockercfg` format (not read: only `kubernetes.io/dockerconfigjson`). The rest was run in a real cluster, see below.
 
 ## Release 0.2.0, run on 2026-12-11
 
 The tag `v0.2.0` on the merge commit of the version bump; the release workflow (run 48680045482) went green in all steps. Then, from the workstation with an empty Docker config (no login): `crane digest` of the image `ghcr.io/zystem/imagepin:0.2.0` and of the chart `ghcr.io/zystem/charts/imagepin:0.2.0` answers, so both are public; `cosign verify` with the identity of the workflow passes for both; the image without settings exits with code 2; `helm template` of the published chart with `harbor.pullSecret=harbor-pull` renders the image `0.2.0`, the variable `HARBOR_DOCKERCONFIG` and the Secret volume `harbor-pull`.
 
-Not run: the chart installed in a cluster (so the mounting of the pull secret by the kubelet, the `optional` volume and the rotation were not seen), `cosign verify-attestation` of the provenance.
+Not run: `cosign verify-attestation` of the provenance. The chart in a cluster: see the run of 2026-12-11 below.
+
+## Run in a real cluster on 2026-12-11
+
+Chart 0.2.0 from `oci://ghcr.io/zystem/charts/imagepin`, installed in a test namespace of the home cluster (Talos, kube context `admin@home`) with the test Harbor 2.15.4 of the same cluster (the Service of Harbor, plain HTTP; `harbor.registryHosts` the public host), a robot account with the rights of Harbor setup (plus `artifact: list`) in a pull Secret `harbor-pull` of type `kubernetes.io/dockerconfigjson`, set as `harbor.pullSecret`; a Deployment with 0 replicas that names an image of a private project. Everything was removed afterwards.
+
+| What | Result |
+|---|---|
+| The Pod starts with the mounted pull secret | yes; the log says `Harbor login is from the pull secret in /etc/imagepin/pull/.dockerconfigjson`; no Role for Secrets exists |
+| Dry run (`dryRun=true`) | `dry run: would add tag imagepin-trial to imagepin-demo/app@sha256:…`, nothing written; the cycle read 139 images of the cluster |
+| `dryRun=false` | `added tag imagepin-trial …`; Harbor shows the tags `imagepin-trial` and `1.0` on the image |
+| The Secret is deleted while imagepin runs | after about 100 s the log says `pull secret not read, the earlier login is kept`; the cycles go on with the old login |
+| The Pod is restarted with the Secret missing (`optional: true`) | the Pod starts; `no Harbor login … Harbor is called without one`; the private image fails with HTTP 401 (`failed=1`) |
+| The Secret is created again | about 110 s later imagepin logs the login again, no restart needed, and the next cycle is clean (`failed=0`, `pinned=1`) |
+
+The first install found a fault in these docs: with the release name `imagepin` the Deployment is called `imagepin`, not `imagepin-imagepin` (fixed in the same change).
+
+Not run: HTTPS to Harbor, a managed cluster of a cloud, a Harbor that is not this one, `cosign verify-attestation`.
 
 ## Not run
 

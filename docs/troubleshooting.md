@@ -1,6 +1,6 @@
 # Troubleshooting
 
-_Kind: how-to, by message._ Find the line of the log (`kubectl -n imagepin logs deploy/imagepin-imagepin`) or the name of the alert.
+_Kind: how-to, by message._ Find the line of the log (`kubectl -n imagepin logs deploy/imagepin`) or the name of the alert.
 
 ## Start-up messages
 
@@ -22,6 +22,9 @@ _Kind: how-to, by message._ Find the line of the log (`kubectl -n imagepin logs 
 | `cannot list <kind>: HTTP 403 for …` | the ServiceAccount may not list this kind | check the ClusterRole and its binding; images of this kind are not pinned and no pin is moved or removed until it works |
 | `cannot list <kind>: HTTP 5xx / timeout` | the API server is busy or unreachable | it is tried again next cycle; if it stays, see `ImagePinSourceIncomplete` |
 | `not in Harbor: <project>/<repo> <ref>` | the cluster uses an image that Harbor does not have | push it again; see `ImagePinImageMissing` |
+| `HARBOR_API_URL is '…': the API of Harbor is at /api/v2.0 …` (at the start) | the URL does not end with `/api/v2.0`; Harbor answers any other address with its web page | set `harbor.apiUrl` to `https://harbor.example/api/v2.0` |
+| `… Harbor answered HTTP 200 with something that is not JSON (it starts with '<!doctype html>'): check HARBOR_API_URL …` | the same fault seen on a request: every image fails (`failed=` counts them), nothing is written | the same fix; the line is logged once per cycle |
+| `no Harbor login: neither HARBOR_USERNAME … nor HARBOR_DOCKERCONFIG is set …` (at the start) | no login is configured at all | set `harbor.pullSecret`, `harbor.existingSecret`, or `harbor.username` and `harbor.password` |
 | `no Harbor login: … Harbor is called without one.` | `HARBOR_DOCKERCONFIG` is set and the file is not usable; the message says why: the file does not exist (the Secret named in `harbor.pullSecret` is missing or has no key `.dockerconfigjson`), is not JSON, or has no entry for the Harbor host | create the Secret (type `kubernetes.io/dockerconfigjson`) in the namespace of imagepin, or fix its entry; the kubelet puts the file in the running Pod within about a minute, no restart is needed |
 | `pull secret not read, the earlier login is kept: …` | the file was good before and is not now (the Secret was deleted or replaced) | restore the Secret; the login of the last good read is used meanwhile |
 | `<project>/<repo> <ref>: … HTTP 401` | wrong robot name or secret (or the mounted pull secret holds another account) | fix the Secret; the log line `Harbor login is from the pull secret in <path>` says it is the mounted one |

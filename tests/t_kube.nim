@@ -81,3 +81,52 @@ suite "listing":
     let r = listSource(newClient("https://kube.test", k.requester()), sPods, uses)
     check not r.ok
     check "bad JSON" in r.error
+
+suite "history is not read":
+  const
+    Since = 1_800_000_000.0                       # unix seconds: 2027-01-15T08:00:00Z
+    Before = "2027-01-15T07:59:59Z"
+    After = "2027-01-15T08:00:01Z"
+    Img = "h/a/b:1"
+
+  proc n(json: string; source: Source; since = Since): int =
+    var doc = readJson(json)
+    defer: doc.close()
+    imagesOfObject(doc.root(), source, since).len
+
+
+  test "with KeepAll everything is read":
+    check n(replicaSetJson("n", "old", 0, @[Img]), sReplicaSets, KeepAll) == 1
+    check n(jobJson("n", "j", @[Img], completionTime = Before), sJobs, KeepAll) == 1
+
+  test "a ReplicaSet with 0 replicas is not read; with replicas, or without the field, it is":
+    check n(replicaSetJson("n", "old", 0, @[Img]), sReplicaSets) == 0
+    check n(replicaSetJson("n", "live", 3, @[Img]), sReplicaSets) == 1
+    check n(workloadJson("n", "rs", @[Img]), sReplicaSets) == 1
+
+  test "the templates are read whatever they say: scaled to zero, scheduled nowhere, never run":
+    check n(replicaSetJson("n", "d", 0, @[Img]), sDeployments) == 1
+    check n(replicaSetJson("n", "s", 0, @[Img]), sStatefulSets) == 1
+    check n("""{"metadata":{"namespace":"n","name":"d"},"spec":{"template":{"spec":{"containers":[{"name":"c","image":"h/a/b:1"}]}}},"status":{"desiredNumberScheduled":0}}""", sDaemonSets) == 1
+    check n(cronJobJson("n", "c", @[Img]), sCronJobs) == 1
+    check n(cronJobJson("n", "c", @[Img], running = true), sCronJobs) == 1
+
+  test "a Pod: running and pending are read; one that ended before the last pass is not; one that ended after it is":
+    proc pod(phase, finished: string): string =
+      let state = if finished.len > 0: """{"terminated":{"finishedAt":"""" & finished & """"}}""" else: "{}"
+      """{"metadata":{"namespace":"n","name":"p"},"spec":{"containers":[{"name":"c","image":"h/a/b:1"}]},"status":{"phase":"""" &
+        phase & """","containerStatuses":[{"name":"c","state":""" & state & "}]}}"
+    check n(pod("Running", ""), sPods) == 1
+    check n(pod("Pending", ""), sPods) == 1
+    check n(pod("Succeeded", Before), sPods) == 0
+    check n(pod("Failed", Before), sPods) == 0
+    check n(pod("Succeeded", After), sPods) == 1
+    check n(pod("Succeeded", ""), sPods) == 1          # no time to judge by: read it
+
+  test "a Job: running, or ended after the last pass, is read; ended before it, not; failed is judged by its condition":
+    check n(jobJson("n", "j", @[Img]), sJobs) == 1
+    check n(jobJson("n", "j", @[Img], completionTime = Before), sJobs) == 0
+    check n(jobJson("n", "j", @[Img], completionTime = After), sJobs) == 1
+    check n(jobJson("n", "j", @[Img], failedAt = Before), sJobs) == 0
+    check n(jobJson("n", "j", @[Img], failedAt = After), sJobs) == 1
+    check n(jobJson("n", "j", @[Img], completionTime = "yesterday"), sJobs) == 1

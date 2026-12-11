@@ -2,6 +2,10 @@
 
 Each release has a section `## X.Y.Z - YYYY-MM-DD`. The release workflow takes the section of the tag as the notes of the GitHub release, and stops when there is none.
 
+## Unreleased
+
+- History is not read any more: a ReplicaSet with 0 replicas (an old revision that a Deployment keeps for a rollback), and a Job or a Pod that ended before the previous pass (at the first pass after a start: everything that has ended). Their images are neither pinned nor reported as missing, so a cluster with a long history no longer has the alert `ImagePinImageMissing` and hundreds of `not in Harbor` lines about images that no Pod needs. What is alive is read as before, a Job or a Pod that started and ended between two passes too, and so are the templates (Deployment, StatefulSet, DaemonSet, CronJob), even scaled to zero.
+
 ## 0.2.1 - 2026-12-11
 
 Clearer errors for two common faults: `HARBOR_API_URL` without `/api/v2.0`, and no login:

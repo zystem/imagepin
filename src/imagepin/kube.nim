@@ -2,7 +2,7 @@
 ## templates of the workloads, because a CronJob has no Pod between two runs
 ## and a Deployment scaled to zero has none at all.
 
-import std/[strutils, tables]
+import std/[strutils, tables, times]
 import yyjson
 import kubeclient
 
@@ -81,7 +81,65 @@ proc statusImageIds(obj: JsonVal): Table[string, string] =
     for cs in list.items:
       result[cs.getStr("name")] = cs.getStr("imageID")
 
-proc imagesOfObject*(obj: JsonVal; source: Source): seq[ImageUse] =
+const KeepAll* = -1.0
+  ## `since` of `imagesOfObject`: read every object, whatever it has finished
+
+proc unixOf(rfc3339: string): float =
+  ## 0 when the text is not a time of the form 2026-12-11T00:25:03Z
+  try:
+    parse(rfc3339, "yyyy-MM-dd'T'HH:mm:ss'Z'", utc()).toTime.toUnixFloat
+  except CatchableError:
+    0.0
+
+proc finishedAt(job: JsonVal): float =
+  ## When a Job ended, by `completionTime`, else by the condition Failed; 0 for a Job that has not ended
+  let status = job["status"]
+  let done = unixOf(status.getStr("completionTime"))
+  if done > 0:
+    return done
+  let conditions = status["conditions"]
+  if conditions.isArray:
+    for c in conditions.items:
+      if c.getStr("type") == "Failed" and c.getStr("status") == "True":
+        return unixOf(c.getStr("lastTransitionTime"))
+
+proc lastTerminated(pod: JsonVal): float =
+  ## The latest time at which a container of the Pod ended; 0 when none has
+  for field in ["containerStatuses", "initContainerStatuses"]:
+    let list = pod["status"][field]
+    if not list.isArray:
+      continue
+    for cs in list.items:
+      let t = unixOf(cs["state"]["terminated"].getStr("finishedAt"))
+      if t > result:
+        result = t
+
+proc wanted(obj: JsonVal; source: Source; since: float): bool =
+  ## History is not read: what ended before `since` (the start of the previous pass, unix
+  ## seconds), and the old revisions of Deployments. Nothing needs those images any more, and
+  ## what ran before imagepin started is not its business. What is alive is read, and so are the
+  ## templates (Deployment, StatefulSet, DaemonSet, CronJob): they say what runs next, even when
+  ## nothing runs now. A field that is missing means "read it".
+  if since == KeepAll:
+    return true
+  case source
+  of sPods:
+    if obj["status"].getStr("phase") in ["Succeeded", "Failed"]:
+      let ended = lastTerminated(obj)
+      return ended == 0 or ended >= since
+    true
+  of sReplicaSets:
+    obj["spec"]["replicas"].int64(1) != 0       # 0 replicas: an old revision of a Deployment
+  of sJobs:
+    let ended = finishedAt(obj)
+    ended == 0 or ended >= since
+  of sDeployments, sStatefulSets, sDaemonSets, sCronJobs:
+    true
+
+proc imagesOfObject*(obj: JsonVal; source: Source; since = KeepAll): seq[ImageUse] =
+  ## The images of what is alive, or has ended after `since` (see `wanted`).
+  if not wanted(obj, source, since):
+    return
   let where = obj["metadata"].getStr("namespace") & "/" & obj["metadata"].getStr("name")
   let spec = podSpecOf(obj, source)
   if not spec.isObject:
@@ -90,13 +148,14 @@ proc imagesOfObject*(obj: JsonVal; source: Source): seq[ImageUse] =
   for field in ["containers", "initContainers", "ephemeralContainers"]:
     addContainers(spec, field, ids, source, where, result)
 
-proc listSource*(client: Client; source: Source; uses: var seq[ImageUse]): SourceResult =
+proc listSource*(client: Client; source: Source; uses: var seq[ImageUse];
+    since = KeepAll): SourceResult =
   ## Reads every page of the list. On an error `uses` keeps what was read
   ## before it: the caller must not trust it as complete (`ok` is false).
   result.source = source
   var found: seq[ImageUse]   # a closure cannot capture the `var` parameter
   let res = client.listAll(sourceResource[source],
-    proc(obj: JsonVal) = found.add imagesOfObject(obj, source))
+    proc(obj: JsonVal) = found.add imagesOfObject(obj, source, since))
   uses.add found
   result.ok = res.ok
   result.objects = res.objects

@@ -185,6 +185,7 @@ proc runCycle*(cfg: Config; kube: Client; harborReq: Requester; state: var Pinne
   # that retention takes first), and the others are counted as unpinned.
   type Found = object
     digest, pushTime: string
+  var urlFaultLogged = false   # the same fault for every image (a wrong HARBOR_API_URL): said once
   var wantedKeys = initHashSet[string]()
   var projects = initHashSet[string]()
   var byRepo = initOrderedTable[string, seq[Found]]()
@@ -207,7 +208,13 @@ proc runCycle*(cfg: Config; kube: Client; harborReq: Requester; state: var Pinne
       byRepo[key] = list
     except CatchableError as e:
       inc result.failed
-      logError(w.project & "/" & w.repo & " " & w.reference & ": " & e.msg)
+      if "HARBOR_API_URL" in e.msg:
+        if not urlFaultLogged:
+          urlFaultLogged = true
+          logError(w.project & "/" & w.repo & " " & w.reference & ": " & e.msg &
+            " (the same for every image: not repeated; see failed= in the line of the cycle)")
+      else:
+        logError(w.project & "/" & w.repo & " " & w.reference & ": " & e.msg)
 
   let tag = cfg.pinTag
   for key, found in byRepo:

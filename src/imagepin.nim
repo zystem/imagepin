@@ -70,6 +70,9 @@ proc main() =
   if cfg.harborApi.len == 0:
     stderr.writeLine("HARBOR_API_URL env variable is required.")
     quit(2)
+  if not cfg.harborApi.endsWith("/api/v2.0"):
+    logError("HARBOR_API_URL is '" & cfg.harborApi & "': the API of Harbor is at /api/v2.0, " &
+      "and any other address answers with the web page (nothing can be pinned). Is it meant?")
   cfg.pinTag = getEnv("PIN_TAG")
   if cfg.pinTag.len == 0:
     cfg.pinTag = pinTagName(cfg.cluster)
@@ -108,6 +111,10 @@ proc main() =
         getEnv("HARBOR_CA_FILE"), timeoutMs)
     else:
       dockerConfigPath = getEnv("HARBOR_DOCKERCONFIG")
+      if dockerConfigPath.len == 0:
+        logError("no Harbor login: neither HARBOR_USERNAME and HARBOR_PASSWORD nor HARBOR_DOCKERCONFIG " &
+          "is set (Helm: harbor.pullSecret, harbor.existingSecret, or harbor.username and harbor.password). " &
+          "Harbor is called without one: private projects answer 401, and no tag can be written.")
       harborReq = newHarborRequester(
         proc(): string {.gcsafe.} = {.cast(gcsafe).}: pullAuth.header,
         getEnv("HARBOR_CA_FILE"), timeoutMs)

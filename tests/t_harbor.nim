@@ -75,3 +75,37 @@ suite "harbor":
     h.add("other", "x", digestOf(2))
     check listProjects(h.requester(), HarborApi).len == 2
     check listRepositories(h.requester(), HarborApi, "team") == @["app/web"]
+
+suite "an answer that is not JSON":
+  const Page = "<!doctype html><html><head><title>Harbor</title></head></html>"
+  let webPage: Requester = proc(meth: HttpMethod; url, body: string): HttpResult {.gcsafe.} =
+    HttpResult(code: 200, body: Page)
+
+  proc failure(p: proc()): string =
+    try:
+      p()
+    except HarborError as e:
+      return e.msg
+
+  test "every read says what to check, not a parser message":
+    for msg in [
+        failure(proc() = discard getArtifact(webPage, "https://h.example", "team", "app", "v1")),
+        failure(proc() = discard listProjects(webPage, "https://h.example")),
+        failure(proc() = discard listRepositories(webPage, "https://h.example", "team")),
+        failure(proc() = discard listPinnedTags(webPage, "https://h.example", "team", "app", "t"))]:
+      check "HARBOR_API_URL" in msg
+      check "/api/v2.0" in msg
+      check "https://h.example" in msg
+      check "yyjson" notin msg
+      check "<!doctype html>" in msg      # what it starts with, cut short
+      check "Harbor</title>" notin msg
+
+  test "an empty answer is the same fault":
+    let empty: Requester = proc(meth: HttpMethod; url, body: string): HttpResult {.gcsafe.} =
+      HttpResult(code: 200, body: "")
+    check "HARBOR_API_URL" in failure(proc() = discard getArtifact(empty, "https://h", "p", "r", "t"))
+
+  test "JSON with leading white space is read":
+    let spaced: Requester = proc(meth: HttpMethod; url, body: string): HttpResult {.gcsafe.} =
+      HttpResult(code: 200, body: "\n  [{\"name\":\"team\"}]")
+    check listProjects(spaced, "https://h") == @["team"]

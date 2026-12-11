@@ -2,6 +2,15 @@
 
 Each release has a section `## X.Y.Z - YYYY-MM-DD`. The release workflow takes the section of the tag as the notes of the GitHub release, and stops when there is none.
 
+## 0.2.1 - 2026-12-11
+
+Clearer errors for the two faults that were met on the first real use (a cluster of a company, `HARBOR_API_URL` without `/api/v2.0`, no login):
+
+- Harbor answers a wrong URL with its web page (HTTP 200, HTML). That was reported as `yyjson failed to parse JSON string` for every image, thousands of lines a cycle. Now the error says that Harbor answered with something that is not JSON, what it starts with, and that `HARBOR_API_URL` must end with `/api/v2.0`; it is logged once for the cycle (`failed=` in the line of the cycle counts the images).
+- At the start, a `HARBOR_API_URL` that does not end with `/api/v2.0` is logged as an error.
+- At the start, no login at all (no `HARBOR_USERNAME`/`HARBOR_PASSWORD` and no `HARBOR_DOCKERCONFIG`) is logged as an error, with the Helm values that set one.
+- Docs: the name of the Deployment is `imagepin` when the release is called `imagepin` (the examples said `imagepin-imagepin`); the run of 0.2.0 in a real cluster is in `docs/status.md`.
+
 ## 0.2.0 - 2026-12-11
 
 Read before you upgrade from 0.1.0: the chart changed.

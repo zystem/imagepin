@@ -13,6 +13,17 @@ type
 
   HarborError* = object of CatchableError
 
+proc readHarborJson(resp: HttpResult; api, what: string): JsonDoc =
+  ## An answer of 200 that is not JSON is almost always the web page of Harbor:
+  ## the URL lacks /api/v2.0. Say so, once, instead of a parser message.
+  let text = resp.body.strip(trailing = false)
+  if text.len == 0 or text[0] notin {'{', '['}:
+    var start = text[0 ..< min(text.len, 24)].replace("\n", " ")
+    raise newException(HarborError, what & ": Harbor answered HTTP " & $resp.code &
+      " with something that is not JSON (it starts with '" & start & "'): check " &
+      "HARBOR_API_URL, it must end with /api/v2.0 (now: " & api & ")")
+  readJson(resp.body)
+
 proc repoUrl(api, project, repo: string): string =
   # The slashes of a repository name are encoded twice in the Harbor API.
   api & "/projects/" & encodeUrl(project) & "/repositories/" &
@@ -27,7 +38,7 @@ proc getArtifact*(req: Requester; api, project, repo, reference: string): Artifa
   if resp.code != 200:
     raise newException(HarborError, "GET artifact " & project & "/" & repo & ":" &
       reference & ": HTTP " & $resp.code)
-  var doc = readJson(resp.body)
+  var doc = readHarborJson(resp, api, "GET artifact " & project & "/" & repo & ":" & reference)
   defer: doc.close()
   let root = doc.root()
   result.found = true
@@ -72,7 +83,7 @@ proc listProjects*(req: Requester; api: string): seq[string] =
     let resp = req(HttpGet, api & "/projects?page=" & $page & "&page_size=100", "")
     if resp.code != 200:
       raise newException(HarborError, "list projects: HTTP " & $resp.code)
-    var doc = readJson(resp.body)
+    var doc = readHarborJson(resp, api, "list projects")
     defer: doc.close()
     let root = doc.root()
     if not root.isArray:
@@ -92,7 +103,7 @@ proc listRepositories*(req: Requester; api, project: string): seq[string] =
     if resp.code != 200:
       raise newException(HarborError, "list repositories of " & project & ": HTTP " &
         $resp.code)
-    var doc = readJson(resp.body)
+    var doc = readHarborJson(resp, api, "list repositories of " & project)
     defer: doc.close()
     let root = doc.root()
     if not root.isArray:
@@ -116,7 +127,7 @@ proc listPinnedTags*(req: Requester; api, project, repo, tag: string): seq[Pinne
     if resp.code != 200:
       raise newException(HarborError, "list artifacts of " & project & "/" & repo &
         ": HTTP " & $resp.code)
-    var doc = readJson(resp.body)
+    var doc = readHarborJson(resp, api, "list artifacts of " & project & "/" & repo)
     defer: doc.close()
     let root = doc.root()
     if not root.isArray:

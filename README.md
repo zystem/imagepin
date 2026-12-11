@@ -138,7 +138,7 @@ All pages are listed, with their kind, in [docs/README.md](docs/README.md).
 
 ## Status
 
-Version 0.2.2 (0.2.1 was released on 2026-12-11): the image `ghcr.io/zystem/imagepin:0.2.2` and the chart `oci://ghcr.io/zystem/charts/imagepin`, both signed, see [install](docs/install.md). Changes: [CHANGELOG.md](CHANGELOG.md). See [status](docs/status.md) for what was run and what was not. In short: unit tests and the fake-cluster run pass; it was run against a real API server (k3s) and a real Harbor 2.15.4, over TLS to the API server and plain HTTP to Harbor; it was not run as a Pod in a real cluster, and not against Harbor over HTTPS.
+Version 0.2.2 (released on 2026-12-11): the image `ghcr.io/zystem/imagepin:0.2.2` and the chart `oci://ghcr.io/zystem/charts/imagepin`, both signed, see [install](docs/install.md). Changes: [CHANGELOG.md](CHANGELOG.md). See [status](docs/status.md) for what was run and what was not. In short: unit tests and the fake-cluster run pass; it was run against a real API server (k3s) and a real Harbor 2.15.4, over TLS to the API server and plain HTTP to Harbor; it was not run as a Pod in a real cluster, and not against Harbor over HTTPS.
 
 ## License
 

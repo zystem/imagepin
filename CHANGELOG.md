@@ -2,6 +2,13 @@
 
 Each release has a section `## X.Y.Z - YYYY-MM-DD`. The release workflow takes the section of the tag as the notes of the GitHub release, and stops when there is none.
 
+## 0.2.3 - 2026-12-17
+
+- A Harbor answer of HTTP 200 that starts with `{` or `[` but is cut or broken is now reported as `Harbor answered HTTP 200 with JSON that cannot be read (...)`, not as a `yyjson` parser message. Found by the first fuzz run; the program already caught the error, only the message changes.
+- Fuzzing of every parser of input that imagepin does not control (image references, the pull secret file, Kubernetes objects, Harbor answers): four libFuzzer targets in `tests/fuzz`, run by ClusterFuzzLite on every pull request (5 minutes) and for 4 hours every week, and replayed with a JUnit verdict. They are required checks of the branch rules. See [docs/testing.md](docs/testing.md).
+- The release makes a signed build provenance (GitHub artifact attestations, SLSA Build L2) of the chart archive too, keeps its bundle as the release asset `imagepin-0.2.3.tgz.intoto.jsonl`, and checks the provenance of the image and the archive with `gh attestation verify` before it publishes. Not run before this release.
+- `SECURITY.md` (how to report a vulnerability), Dependabot for GitHub Actions and Docker, the `alpine` base image of the Dockerfile pinned by digest.
+
 ## 0.2.2 - 2026-12-11
 
 - History is not read any more: a ReplicaSet with 0 replicas (an old revision that a Deployment keeps for a rollback), and a Job or a Pod that ended before the previous pass (at the first pass after a start: everything that has ended). Their images are neither pinned nor reported as missing, so a cluster with a long history no longer has the alert `ImagePinImageMissing` and hundreds of `not in Harbor` lines about images that no Pod needs. What is alive is read as before, a Job or a Pod that started and ended between two passes too, and so are the templates (Deployment, StatefulSet, DaemonSet, CronJob), even scaled to zero.

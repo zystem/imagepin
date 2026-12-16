@@ -1,6 +1,6 @@
 # Status
 
-_Kind: reference._ Version 0.2.2, released on 2026-12-11 with 0.2.1 and 0.2.0 before it, 0.1.0 on 2026-12-10. Dates are absolute.
+_Kind: reference._ Version 0.2.3; 0.2.2, 0.2.1 and 0.2.0 were released on 2026-12-11, 0.1.0 on 2026-12-10. Dates are absolute.
 
 ## Run on 2026-12-06
 

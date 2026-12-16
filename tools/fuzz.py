@@ -31,7 +31,8 @@ def sanitizer_flags():
     """Inside ClusterFuzzLite (`compile` sets CFLAGS for the sanitizer of this build and
     LIB_FUZZING_ENGINE) use what it gives; by hand build with address and undefined."""
     cflags, engine = os.environ.get("CFLAGS"), os.environ.get("LIB_FUZZING_ENGINE")
-    if cflags and engine:
+    # the image sets both variables always; the engine file exists only inside `compile`
+    if cflags and engine and Path(engine).is_file():
         return ["--passC:-D_DEFAULT_SOURCE " + cflags,
                 "--passL:" + cflags + " " + engine + " -stdlib=libc++", "--clang.linkerexe:clang++"]
     return ["--passC:-D_DEFAULT_SOURCE -fsanitize=fuzzer-no-link," + SANITIZE + " -g",

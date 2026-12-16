@@ -9,6 +9,7 @@ The verdict is JUnit XML (one testcase per target); the exit code is 1 when a
 target crashed or did not run. Crashing inputs are kept in DIR/found.
 """
 import argparse
+import os
 import subprocess
 import sys
 import time
@@ -26,6 +27,17 @@ def targets():
     return sorted(p.stem.removeprefix("fuzz_") for p in FUZZ.glob("fuzz_*.nim"))
 
 
+def sanitizer_flags():
+    """Inside ClusterFuzzLite (`compile` sets CFLAGS for the sanitizer of this build and
+    LIB_FUZZING_ENGINE) use what it gives; by hand build with address and undefined."""
+    cflags, engine = os.environ.get("CFLAGS"), os.environ.get("LIB_FUZZING_ENGINE")
+    if cflags and engine:
+        return ["--passC:-D_DEFAULT_SOURCE " + cflags,
+                "--passL:" + cflags + " " + engine + " -stdlib=libc++", "--clang.linkerexe:clang++"]
+    return ["--passC:-D_DEFAULT_SOURCE -fsanitize=fuzzer-no-link," + SANITIZE + " -g",
+            "--passL:-fsanitize=fuzzer," + SANITIZE]
+
+
 def seed_zip(out, name):
     """fuzz_<target>_seed_corpus.zip next to the binary: ClusterFuzzLite starts from it."""
     with zipfile.ZipFile(out / ("fuzz_" + name + "_seed_corpus.zip"), "w") as z:
@@ -39,9 +51,7 @@ def build(out):
     for name in targets():
         seed_zip(out, name)
         cmd = ["nim", "c", "--cc:clang", "-d:release", "-d:useMalloc", "-d:ssl", "--threads:on",
-               "--noMain:on", "--mm:orc", "--path:" + str(ROOT / "src"),
-               "--passC:-D_DEFAULT_SOURCE -fsanitize=fuzzer-no-link," + SANITIZE + " -g",
-               "--passL:-fsanitize=fuzzer," + SANITIZE,
+               "--noMain:on", "--mm:orc", "--path:" + str(ROOT / "src")] + sanitizer_flags() + [
                "--nimcache:" + str(ROOT / "build" / "fuzz-cache" / name), "--hints:off", "--warnings:off",
                "--out:" + str(out / ("fuzz_" + name)), str(FUZZ / ("fuzz_" + name + ".nim"))]
         print("build", name, flush=True)

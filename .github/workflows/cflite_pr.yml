@@ -3,9 +3,10 @@ name: fuzz (pull request)
 # ClusterFuzzLite: the corpus and the saved crashes are replayed, then the
 # targets of tests/fuzz are fuzzed for 5 minutes on the code that changed.
 # The verdict as JUnit XML is made by `tools/fuzz.py run` (replay only).
+# No `paths` filter: `fuzz` and `replay` are required checks of the branch
+# rules, and a required check that never starts blocks the pull request.
 on:
   pull_request:
-    paths: ["src/**", "tests/fuzz/**", "tools/fuzz.py", ".clusterfuzzlite/**", "imagepin.nimble", ".github/workflows/cflite_*.yml"]
 
 permissions: read-all
 

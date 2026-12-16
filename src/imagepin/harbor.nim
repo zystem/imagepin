@@ -22,7 +22,12 @@ proc readHarborJson(resp: HttpResult; api, what: string): JsonDoc =
     raise newException(HarborError, what & ": Harbor answered HTTP " & $resp.code &
       " with something that is not JSON (it starts with '" & start & "'): check " &
       "HARBOR_API_URL, it must end with /api/v2.0 (now: " & api & ")")
-  readJson(resp.body)
+  try:
+    result = readJson(resp.body)
+  except JsonReadError as e:
+    # found by the fuzz target: a body that starts with { or [ but is cut or broken
+    raise newException(HarborError, what & ": Harbor answered HTTP " & $resp.code &
+      " with JSON that cannot be read (" & e.msg & ")")
 
 proc repoUrl(api, project, repo: string): string =
   # The slashes of a repository name are encoded twice in the Harbor API.

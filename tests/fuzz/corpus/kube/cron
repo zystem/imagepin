@@ -1,0 +1,1 @@
+{"metadata":{"namespace":"n","name":"c"},"spec":{"jobTemplate":{"spec":{"template":{"spec":{"containers":[{"name":"c","image":"x/y:2"}]}}}}},"status":{"completionTime":"2026-12-01T00:00:00Z"}}

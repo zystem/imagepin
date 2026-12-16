@@ -109,3 +109,12 @@ suite "an answer that is not JSON":
     let spaced: Requester = proc(meth: HttpMethod; url, body: string): HttpResult {.gcsafe.} =
       HttpResult(code: 200, body: "\n  [{\"name\":\"team\"}]")
     check listProjects(spaced, "https://h") == @["team"]
+
+  test "JSON that is cut or broken is a Harbor error, not a parser exception":
+    for broken in ["{", "[{\"name\":", "{\"tags\":[}", "[1,]"]:
+      let text = broken
+      let cut: Requester = proc(meth: HttpMethod; url, body: string): HttpResult {.gcsafe.} =
+        HttpResult(code: 200, body: text)
+      let msg = failure(proc() = discard getArtifact(cut, "https://h", "p", "r", "t"))
+      check "JSON that cannot be read" in msg
+      check "p/r:t" in msg

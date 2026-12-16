@@ -22,6 +22,13 @@ cosign verify ghcr.io/zystem/imagepin:0.2.2 \
 
 The same command with `ghcr.io/zystem/charts/imagepin:0.2.2` checks the chart.
 
+From the next release on, the image and the chart archive also have a signed build provenance (GitHub artifact attestations, SLSA Build L2; L3 is not claimed). The bundle of the archive is a release asset, `imagepin-X.Y.Z.tgz.intoto.jsonl`. The release job runs both checks below on its own files and stops if one fails. Not run yet: no release has been made with this step, so the output is not shown here.
+
+```bash
+gh attestation verify oci://ghcr.io/zystem/imagepin:X.Y.Z --repo zystem/imagepin
+gh attestation verify imagepin-X.Y.Z.tgz --repo zystem/imagepin
+```
+
 ## 2. Install the chart
 
 Required values: `clusterName`, `harbor.apiUrl` and the login of Harbor (below).

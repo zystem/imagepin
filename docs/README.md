@@ -12,4 +12,6 @@
 | [faq.md](faq.md) | explanation (short answers) | questions that come up |
 | [status.md](status.md) | reference | what was run, on what, and when |
 | [testing.md](testing.md) | how-to | run and extend the tests, make a release |
+| [roadmap.md](roadmap.md) | explanation | what is planned and what is not |
 | [../CHANGELOG.md](../CHANGELOG.md) | reference | what changed in each release |
+| [../CONTRIBUTING.md](../CONTRIBUTING.md), [../GOVERNANCE.md](../GOVERNANCE.md), [../CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md), [../SECURITY.md](../SECURITY.md) | reference | how to contribute, who decides, conduct, how to report a vulnerability |

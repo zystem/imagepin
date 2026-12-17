@@ -32,3 +32,14 @@ task test, "Runs the tests and writes JUnit XML to build/test-results":
 task testAlerts, "Renders the alert rules of the chart and runs promtool's rule tests (needs helm, promtool, PyYAML)":
   mkDir "build/test-results"
   exec "python3 -I tests/alerts/run.py --junit build/test-results/alerts.xml"
+
+task style, "Checks the Nim style guide: an identifier must be written as it was declared (--styleCheck:error) and an unused import is an error":
+  var files = @["src/imagepin.nim"]
+  for f in listFiles("tests"):
+    if f.endsWith(".nim") and "/t_" in f:
+      files.add f
+  for f in listFiles("tests/fuzz"):
+    if f.endsWith(".nim") and "/fuzz_" in f:
+      files.add f
+  for f in files:
+    exec "nim check --styleCheck:error --warningAsError:UnusedImport --path:src -d:ssl --threads:on --mm:orc --hints:off " & f

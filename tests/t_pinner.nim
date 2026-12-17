@@ -1,6 +1,6 @@
 import kubeclient
 import unittest2
-import std/[strutils, tables, sequtils, httpclient]
+import std/[strutils, tables, httpclient]
 import ../src/imagepin/[pinner, kube, httpx, imageref]
 import fakes
 

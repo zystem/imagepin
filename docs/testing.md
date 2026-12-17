@@ -28,6 +28,18 @@ python3 -I tools/analyze.py --out build/analyze/work --junit build/analyze/analy
 
 What was read, on 2026-12-17 (Nim 2.4.2, clang 20.1.8 in the Alpine image of CI and clang 18.1.3 on Ubuntu): the first run gave 8 reports in standard-library code that Nim instantiates and in two generated functions. All 8 were read and are judged not to be faults, each with its reason in the list: Nim keeps the data pointer of an empty sequence nil and its length 0, and the analyzer does not know that the two go together; a `case` over every value of an enum has an unreachable `default`. An entry that no report matches any more also fails the run, so the list cannot grow stale. Two entries (`memcmp` with a nil pointer and the size 0) are reported only with the glibc headers and are marked `optional`; CI uses Alpine (musl), where they are absent. One kind of report is dropped and counted: dead stores into the temporaries that Nim makes (196 in the run); it is no fault of the program. The weak point: the analyzer sees the generated C and not the Nim source, so a report names a C line; the libraries (`nim-kubeclient`, `yyjson`, `promlite`, `bearssl`) are not analyzed here.
 
+## Coverage and a repeatable build
+
+`tools/coverage.py` builds each unit test (`t_imageref`, `t_kube`, `t_harbor`, `t_pullsecret`, `t_pinner`) with `--debugger:native` and gcc's `--coverage`, runs it, and reads `gcov --json-format`, which gives the lines of the **Nim** source (not of the generated C). A line is covered when any test ran it. The run fails when the share of the lines of `src/` is below 80% (`--min`), or when a file has no line that ran; the verdict is JUnit XML.
+
+```bash
+python3 -I tools/coverage.py --out build-results/coverage/work --min 80 --junit build-results/coverage/coverage.xml
+```
+
+Run on 2026-12-17: 96.1% on Ubuntu (Nim 2.4.0, gcc 13) and 95.6% in the Alpine image of CI (Nim 2.4.2); every file is between 89% and 98%. What it does not count: `src/imagepin.nim` (the entry point, 143 lines) is not built by the unit tests, only by the end-to-end test (`tests/e2e/run.py`), which is not measured; so the number is the coverage of the modules in `src/imagepin/`. Statement coverage only: branch coverage is not measured.
+
+`tools/repro.py` builds `build/imagepin` twice with `nimble buildPinner` from a clean `build/` and fails when the two SHA-256 differ. Result on 2026-12-17: the same hash (`24fcb29b…` on Ubuntu, `bfdefee7…` in Alpine). The limit: the **directory of the source is part of the input**. Nim puts a hash of the module path into the names of its type-info symbols, so two copies of the tree in different directories gave two different files. The Dockerfile builds in `/src` and CI in one fixed directory, so the image is repeatable; a build in another directory is another file. The build honors `CC`, `CFLAGS` and `LDFLAGS` from the environment (`nimble buildPinner`; with `CFLAGS=-g` the binary keeps its debug information), checked with gcc; with `CC=clang` bearssl needs `-D_DEFAULT_SOURCE` in `CFLAGS` (the fuzz build adds it).
+
 ## Fuzzing
 
 Four targets in `tests/fuzz` read what imagepin does not control. Each calls the entry point the program calls and, where one exists, checks an invariant:
@@ -58,6 +70,7 @@ Run on 2026-12-16 on a laptop with clang 18.1.3 and Nim 2.4.0: 60 seconds for ea
 | `test` | on Nim 2.4.2 and on 2.2.12 (the floor), in `ghcr.io/zystem/nim` images (from [nim-alpine](https://github.com/zystem/nim-alpine), pinned by digest; the Dockerfile builds with the 2.4.2 one): `nimble test`, then `tools/junit_check.py`, which reads the XML and fails on a missing or unclosed result file; the XML is kept as an artifact |
 | `chart` | `helm lint`, and the rule tests of the alerts (`tests/alerts/run.py`, results read from its XML) with promtool 3.13.6 (downloaded, and checked against a pinned sha256) |
 | `analyze` | the static analysis above, in the same image as `test` with `clang`; the XML is kept as an artifact |
+| `coverage` | the statement coverage of the unit tests (at least 80%) and the repeatable build, in the same image as `test`; the XML is kept as an artifact |
 | `image` | `docker build`, and the image must stop with exit code 2 when it starts without settings |
 
 `test` also runs `tools/test_release.py` (the tests of `tools/release.py`, results read from their XML).

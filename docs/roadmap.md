@@ -8,7 +8,7 @@ _Kind: explanation._ What imagepin intends to do and not to do in the next year 
 - **Checks that were not run** ([status.md](status.md)): a run against Harbor over HTTPS, `cosign verify-attestation` of the provenance of the image, and a long fuzz run started by hand (`cflite_batch.yml`).
 - **Stay current** with the Nim versions that the project supports (2.4 and the floor 2.2), and with Kubernetes and Harbor releases: a change of an API that imagepin reads is a fix, with a test.
 - **More fuzz targets** when a new parser of input is added; each parser of input that imagepin does not control has one.
-- **Coverage of the tests**: measure the statement coverage of the unit tests and publish the number in [testing.md](testing.md). Not measured yet.
+- **Coverage of the tests**: statement coverage of the unit tests is measured and held at 80% or more ([testing.md](testing.md#coverage-and-a-repeatable-build)). Next: the branch coverage, and the entry point `src/imagepin.nim`, which only the end-to-end test runs.
 
 ## What is not planned
 

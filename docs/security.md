@@ -81,5 +81,5 @@ Nothing else enters: imagepin has no inbound API except `/metrics`, which only a
 ## Limits that are known
 
 - Dependabot does not read `imagepin.nimble`, so a vulnerable Nim dependency is not reported by it. The dependencies are few (`yyjson`, `promlite`, `nim-kubeclient`, and the standard library), pinned by exact versions; they are looked at when a release is made.
-- There is no scanner of source code for Nim in Scorecard or CodeQL (no `SAST` points). The substitutes are the compiler's style and import checks, the tests, and fuzzing with AddressSanitizer and UndefinedBehaviorSanitizer.
+- There is no scanner of Nim source in Scorecard or CodeQL (no `SAST` points). The substitutes are the Clang Static Analyzer over the C that Nim generates ([testing.md](testing.md#static-analysis); it sees the C, not the Nim source, and some reports are judged false positives, each with its reason), the compiler's style and import checks, the tests, and fuzzing with AddressSanitizer and UndefinedBehaviorSanitizer.
 - One maintainer ([GOVERNANCE.md](../GOVERNANCE.md)): a report is read and answered by one person.

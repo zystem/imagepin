@@ -1,0 +1,60 @@
+[
+ {
+  "module": "@mimagepin@sharbor.nim.c",
+  "check": "core.NullDereference",
+  "function": "find_u0__stdZenumutils",
+  "text": "Dereference of null pointer (loaded from variable 'i_1')",
+  "reason": "Nim keeps the data pointer of an empty sequence or array nil and its length 0; the analyzer does not know that a nil pointer goes with length 0, so it follows a path with a nil pointer and a positive length that cannot happen. The caller of `contains` passes the pointer and the length of one array. Generated from `in` over a literal array of strings in the standard library."
+ },
+ {
+  "module": "@mimagepin@spinner.nim.c",
+  "check": "core.NullDereference",
+  "function": "find_u0__stdZenumutils",
+  "text": "Dereference of null pointer (loaded from variable 'i_1')",
+  "reason": "Nim keeps the data pointer of an empty sequence or array nil and its length 0; the analyzer does not know that a nil pointer goes with length 0, so it follows a path with a nil pointer and a positive length that cannot happen. The caller of `contains` passes the pointer and the length of one array. Same standard-library `find`, instantiated in this module."
+ },
+ {
+  "module": "@mimagepin@simageref.nim.c",
+  "check": "core.NullDereference",
+  "function": "find_u0__stdZprivateZospaths2",
+  "text": "Array access (from variable 'a_p0') results in a null pointer dereference",
+  "reason": "Nim keeps the data pointer of an empty sequence or array nil and its length 0; the analyzer does not know that a nil pointer goes with length 0, so it follows a path with a nil pointer and a positive length that cannot happen. The caller of `contains` passes the pointer and the length of one array."
+ },
+ {
+  "module": "@mimagepin@simageref.nim.c",
+  "check": "core.NonNullParamChecker",
+  "function": "nimCmpMem",
+  "text": "Null pointer passed to 1st parameter expecting 'nonnull'",
+  "reason": "`eqStrings` compares two strings with memcmp after the lengths are equal; an empty string has a nil data pointer and the length 0, so memcmp gets a nil pointer and the size 0, which compares nothing. The analyzer reports the nil pointer without the size. Only the glibc headers mark memcmp as non-null: the report is absent on Alpine (musl), which CI uses, so this entry is optional.",
+  "optional": true
+ },
+ {
+  "module": "@mimagepin@skube.nim.c",
+  "check": "core.NonNullParamChecker",
+  "function": "nimCmpMem",
+  "text": "Null pointer passed to 1st parameter expecting 'nonnull'",
+  "reason": "Same as in imageref: `eqStrings` of an empty string calls memcmp with a nil pointer and the size 0. Only the glibc headers mark memcmp as non-null: the report is absent on Alpine (musl), which CI uses, so this entry is optional.",
+  "optional": true
+ },
+ {
+  "module": "@mimagepin@skube.nim.c",
+  "check": "core.NullDereference",
+  "function": "eqdestroy__u10__imagepinZkube",
+  "text": "Dereference of null pointer",
+  "reason": "Nim keeps the data pointer of an empty sequence or array nil and its length 0; the analyzer does not know that a nil pointer goes with length 0, so it follows a path with a nil pointer and a positive length that cannot happen. The caller of `contains` passes the pointer and the length of one array. Here it is the destructor of a sequence of ImageUse."
+ },
+ {
+  "module": "@mimagepin@skube.nim.c",
+  "check": "core.uninitialized.Assign",
+  "function": "wanted_u0__imagepinZkube",
+  "text": "Assigned value is garbage or undefined",
+  "reason": "`wanted` is a `case` over every value of the enum `Source`; Nim writes a `default: __builtin_unreachable()` branch and leaves the result unset on it. The analyzer follows a value of the enum that is not one of its members, which cannot happen."
+ },
+ {
+  "module": "@mimagepin@spinner.nim.c",
+  "check": "core.NullDereference",
+  "function": "eqcopy__u23__imagepinZpinner",
+  "text": "Dereference of null pointer",
+  "reason": "The copy of the first candidate comes after the index check `0 < len`; a sequence with a nil data pointer has the length 0, so the check stops it first. The analyzer does not know that a nil pointer goes with the length 0."
+ }
+]

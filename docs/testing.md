@@ -18,6 +18,16 @@ A new setting, metric or alert needs its line in [reference.md](reference.md) (a
 
 The scripts in `tests/` are Python (no bash). Ports that the e2e script chooses are below 32768, the start of the kernel's own range.
 
+## Static analysis
+
+Nim compiles the program to C, and `tools/analyze.py` runs the Clang Static Analyzer (`clang --analyze`, free software) over the C of the eight modules of this project, with the default checkers (`core`, `unix`, `security`, `deadcode`). A report that no entry of [tools/analyze-known.json](../tools/analyze-known.json) matches fails the run. The tool writes the verdict as JUnit XML, read from the analyzer's plist and never from its console text; `tools/test_analyze.py` proves that it reports a leak, a null dereference and a use after free in C that has them.
+
+```bash
+python3 -I tools/analyze.py --out build/analyze/work --junit build/analyze/analyze.xml
+```
+
+What was read, on 2026-12-17 (Nim 2.4.2, clang 20.1.8 in the Alpine image of CI and clang 18.1.3 on Ubuntu): the first run gave 8 reports in standard-library code that Nim instantiates and in two generated functions. All 8 were read and are judged not to be faults, each with its reason in the list: Nim keeps the data pointer of an empty sequence nil and its length 0, and the analyzer does not know that the two go together; a `case` over every value of an enum has an unreachable `default`. An entry that no report matches any more also fails the run, so the list cannot grow stale. Two entries (`memcmp` with a nil pointer and the size 0) are reported only with the glibc headers and are marked `optional`; CI uses Alpine (musl), where they are absent. One kind of report is dropped and counted: dead stores into the temporaries that Nim makes (196 in the run); it is no fault of the program. The weak point: the analyzer sees the generated C and not the Nim source, so a report names a C line; the libraries (`nim-kubeclient`, `yyjson`, `promlite`, `bearssl`) are not analyzed here.
+
 ## Fuzzing
 
 Four targets in `tests/fuzz` read what imagepin does not control. Each calls the entry point the program calls and, where one exists, checks an invariant:
@@ -47,6 +57,7 @@ Run on 2026-12-16 on a laptop with clang 18.1.3 and Nim 2.4.0: 60 seconds for ea
 |---|---|
 | `test` | on Nim 2.4.2 and on 2.2.12 (the floor), in `ghcr.io/zystem/nim` images (from [nim-alpine](https://github.com/zystem/nim-alpine), pinned by digest; the Dockerfile builds with the 2.4.2 one): `nimble test`, then `tools/junit_check.py`, which reads the XML and fails on a missing or unclosed result file; the XML is kept as an artifact |
 | `chart` | `helm lint`, and the rule tests of the alerts (`tests/alerts/run.py`, results read from its XML) with promtool 3.13.6 (downloaded, and checked against a pinned sha256) |
+| `analyze` | the static analysis above, in the same image as `test` with `clang`; the XML is kept as an artifact |
 | `image` | `docker build`, and the image must stop with exit code 2 when it starts without settings |
 
 `test` also runs `tools/test_release.py` (the tests of `tools/release.py`, results read from their XML).

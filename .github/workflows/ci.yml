@@ -49,6 +49,28 @@ jobs:
           path: build/test-results
           retention-days: 14
 
+  analyze:
+    # Static analysis: the Clang Static Analyzer over the C that Nim makes of the program (tools/analyze.py). Same image as `test`.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: ghcr.io/zystem/nim:2.4.2-alpine@sha256:cf5ea1b07d979a70b8dc0aec4481981bd345ddbc9306c3092d703e2e565f93d4
+    steps:
+      - run: apk add --no-cache gcc musl-dev openssl-dev git python3 clang clang-analyzer
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: nimble install --depsOnly -y
+      - run: python3 -I tools/test_analyze.py --junit build/analyze/test_analyze.xml
+      - run: python3 -I tools/analyze.py --out build/analyze/work --junit build/analyze/analyze.xml
+      - run: python3 -I tools/junit_check.py build/analyze test_analyze analyze
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: analyze-results
+          path: build/analyze/*.xml
+          retention-days: 14
+
   chart:
     # helm lint, the rendered chart, and promtool's rule tests of the alerts. helm and python3 (with PyYAML) are on the runner.
     runs-on: ubuntu-latest

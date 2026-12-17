@@ -1,5 +1,7 @@
 # imagepin
 
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18309/badge)](https://www.bestpractices.dev/projects/18309) [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/zystem/imagepin/badge)](https://scorecard.dev/viewer/?uri=github.com/zystem/imagepin)
+
 imagepin puts a tag on every image that runs in a Kubernetes cluster, in Harbor, so that Harbor's tag retention does not delete it.
 
 ## When to use it, and when not

@@ -20,6 +20,15 @@ This is the complete list of members with access to sensitive resources; it is c
 - **Review of changes**: every change to `main` is a pull request that the automatic checks gate (tests, style, fuzzing, DCO). A review by a second person is **not** enforced: there is no second person, and a rule that demands one would stop every change. The ruleset of `main` therefore asks for no approvals.
 - **Security reports** go as in [SECURITY.md](SECURITY.md).
 
+## Secrets and credentials
+
+The project keeps **no long-lived secret**. The rules, so that it stays so:
+
+- No secret, key or password is put in the repository, in an issue or in a log. Secret scanning and push protection are on for the repository; the tests use values made at run time (`tests/e2e/run.py` writes a fake login file) and never a real credential.
+- The release workflow signs with its own short-lived identity (Sigstore, keyless) and publishes with the token of the run (`GITHUB_TOKEN`, valid for that run only); each job has the least permissions that it needs.
+- The Harbor login of a deployment is the operator's, not the project's: the chart takes it from an image pull secret that the operator makes, and imagepin reads it again each cycle, so a rotated login is followed without a restart ([security.md](docs/security.md)). Rotate it in Harbor and in the secret, not in the repository.
+- If a credential of the project is ever exposed, it is revoked first, then replaced, and the change is written in the CHANGELOG.
+
 ## If the maintainer cannot go on
 
 There is **no second maintainer**, so the project cannot create issues, accept changes or release a version without the owner. This is a known weakness, written here on purpose. What a successor would need: admin access to the repository (the owner transfers the repository, or adds the person), the container and chart packages in `ghcr.io` (they belong to the repository), and the steps of the release in [docs/testing.md](docs/testing.md#release). The CI keeps no secret that a person could lose, the project has no domain name, and the license (MIT) lets anyone who has the repository carry on. Adding a second maintainer is on the [roadmap](docs/roadmap.md).

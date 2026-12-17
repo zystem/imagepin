@@ -33,6 +33,29 @@ With these two, the worst that a caller who controlled imagepin could do is: rea
 - **No audit log of its own.** What it did is in its log (`pinned`, `would pin`, `unpinned`, `failed`) and in the audit log of Harbor.
 - **Not run:** a test against Harbor over HTTPS (the TLS verification is the standard library's; the test stand of the project is plain HTTP), and `cosign verify-attestation` of the provenance of the image.
 
+## Trust boundaries
+
+There are three places where imagepin meets something that it does not control. Each is crossed with a check:
+
+1. **The Kubernetes API server** (answers with the objects of the cluster). Trusted to say what runs; not trusted to send well-formed data. The connection is TLS with verification; the answer is parsed by a parser that reports errors; the readers are fuzzed.
+2. **Harbor** (answers with artifacts and tags). Trusted to keep the images; not trusted to answer well-formed JSON, and a proxy may answer with a web page. Same checks, and an answer that is not JSON names what to check.
+3. **The operator's configuration and the mounted login file.** Trusted to be what the operator meant; checked at the start (the cluster name, the tag name, the Harbor URL and its end `/api/v2.0`), and a file that is missing or wrong is an error that is logged, without its content.
+
+Nothing else enters: imagepin has no inbound API except `/metrics`, which only answers a request.
+
+## Common weaknesses and what answers them
+
+| Weakness | Answer |
+|---|---|
+| Injection into a URL or a request | the project, repository and tag names are encoded for the URL (twice for the slashes of a repository name, as the Harbor API needs) and the tag name is checked against the characters that Harbor accepts |
+| Unvalidated input | an allowlist for names; a parser that reports errors for JSON; every reader raises its own error type only (fuzzed, with AddressSanitizer and UndefinedBehaviorSanitizer) |
+| Memory errors (Nim compiles to C) | the fuzz targets run with the sanitizers on every pull request; ownership by ARC/ORC; no `cast` of memory in the program except the `gcsafe` casts of closures |
+| Leaking a credential in a log or an error | errors name the path and the host, never a value; a test keeps it |
+| Missing verification of TLS | the context verifies the peer, and there is no setting that turns it off |
+| Too many rights | list-only RBAC without Secrets; four Harbor rights; a non-root container with no capabilities |
+| A dependency that is vulnerable or replaced | exact versions in `imagepin.nimble`; images and actions pinned by digest or hash; Dependabot for actions and images; the thresholds of [SECURITY.md](../SECURITY.md) |
+| A tampered release | signatures, build provenance, and a check of the provenance in the release job |
+
 ## The threats that were thought of
 
 | Threat | Where it could come from | Answer |

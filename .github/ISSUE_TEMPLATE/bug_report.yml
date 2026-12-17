@@ -1,0 +1,25 @@
+name: Bug report
+description: Something does not work as the documentation says
+body:
+  - type: markdown
+    attributes:
+      value: "A security problem does not go here: see SECURITY.md."
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "The image tag or the chart version (for example 0.2.3)"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect
+      description: "The log lines of imagepin (the `failed=` line of the cycle and the error lines) help; remove names that you do not want to publish"
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How to repeat it
+      description: "The chart values or settings (without passwords), and the command that you ran"

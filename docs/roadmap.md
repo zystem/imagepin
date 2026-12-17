@@ -1,0 +1,19 @@
+# Roadmap
+
+_Kind: explanation._ What imagepin intends to do and not to do in the next year (to 2027-12), as of 2026-12-17. It is a plan of one maintainer, not a promise.
+
+## What is planned
+
+- **A second maintainer**, so that the project does not depend on one person ([GOVERNANCE.md](../GOVERNANCE.md)). Not done: no person has been asked yet.
+- **Checks that were not run** ([status.md](status.md)): a run against Harbor over HTTPS, `cosign verify-attestation` of the provenance of the image, and a long fuzz run started by hand (`cflite_batch.yml`).
+- **Stay current** with the Nim versions that the project supports (2.4 and the floor 2.2), and with Kubernetes and Harbor releases: a change of an API that imagepin reads is a fix, with a test.
+- **More fuzz targets** when a new parser of input is added; each parser of input that imagepin does not control has one.
+- **Coverage of the tests**: measure the statement coverage of the unit tests and publish the number in [testing.md](testing.md). Not measured yet.
+
+## What is not planned
+
+- **Restoring an image from a node into Harbor.** imagepin only keeps what is already in Harbor and counts what is missing (decision of 2026-12-07).
+- **Reading history.** Old ReplicaSets and ended Jobs and Pods are not read (see [how-it-works.md](how-it-works.md)).
+- **Reading Secrets.** The login of Harbor comes from a file that the kubelet mounts; imagepin has no right to read Secrets.
+- **Its own cryptography.** TLS comes from the standard library of Nim and the system's CA certificates.
+- **Registries other than Harbor.** The tag API is the API of Harbor.

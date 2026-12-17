@@ -9,7 +9,7 @@ the type-info symbols, so a build from another directory is a different file (se
 copies of the tree in `x/` and `yy/` gave two hashes). The Dockerfile and CI always build in one fixed
 directory, and this check does the same.
 
-usage: repro.py [--junit FILE]
+usage: repro.py [--junit FILE]   (write the XML outside build/: this tool removes build/)
 """
 import argparse
 import hashlib

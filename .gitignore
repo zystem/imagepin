@@ -5,3 +5,4 @@ graphify-out/
 tests/t_*
 !tests/t_*.nim
 __pycache__/
+build-results/

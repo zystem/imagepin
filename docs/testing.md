@@ -33,7 +33,7 @@ What was read, on 2026-12-17 (Nim 2.4.2, clang 20.1.8 in the Alpine image of CI 
 `tools/coverage.py` builds each unit test (`t_imageref`, `t_kube`, `t_harbor`, `t_pullsecret`, `t_pinner`) with `--debugger:native` and gcc's `--coverage`, runs it, and reads `gcov --json-format`, which gives the lines of the **Nim** source (not of the generated C). A line is covered when any test ran it. The run fails when the share of the lines of `src/` is below 80% (`--min`), or when a file has no line that ran; the verdict is JUnit XML.
 
 ```bash
-python3 -I tools/coverage.py --out build/coverage/work --min 80 --junit build/coverage/coverage.xml
+python3 -I tools/coverage.py --out build-results/coverage/work --min 80 --junit build-results/coverage/coverage.xml
 ```
 
 Run on 2026-12-17: 96.1% on Ubuntu (Nim 2.4.0, gcc 13) and 95.6% in the Alpine image of CI (Nim 2.4.2); every file is between 89% and 98%. What it does not count: `src/imagepin.nim` (the entry point, 143 lines) is not built by the unit tests, only by the end-to-end test (`tests/e2e/run.py`), which is not measured; so the number is the coverage of the modules in `src/imagepin/`. Statement coverage only: branch coverage is not measured.

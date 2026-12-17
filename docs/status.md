@@ -1,6 +1,6 @@
 # Status
 
-_Kind: reference._ Version 0.2.3; 0.2.2, 0.2.1 and 0.2.0 were released on 2026-12-11, 0.1.0 on 2026-12-10. Dates are absolute.
+_Kind: reference._ Version 0.2.3, released on 2026-12-17; 0.2.2, 0.2.1 and 0.2.0 on 2026-12-11, 0.1.0 on 2026-12-10. Dates are absolute.
 
 ## Run on 2026-12-06
 
@@ -107,6 +107,10 @@ The tag `v0.2.1` on the merge commit of the change (run 48685366018, all steps g
 ## Release 0.2.2, run on 2026-12-11
 
 The tag `v0.2.2` on the merge commit of the version bump (run 48690315876, all steps green). From the workstation with an empty Docker config (no login): the image and the chart of 0.2.2 can be pulled, so both are public; `cosign verify` with the identity of the workflow passes for both; the image without settings exits with code 2. This release does not read history (old ReplicaSets, ended Jobs and Pods); the tests of that rule are in `t_kube` and `t_pinner`.
+
+## Release 0.2.3, run on 2026-12-17
+
+The tag `v0.2.3` on the merge commit of the version bump (run 49938392590, all steps green). This is the first release with the build provenance of the chart archive and the check `gh attestation verify` inside the release job; both steps ran and passed. From the workstation with an empty Docker config (no login): the image (`sha256:26977238ad85f99329816f8a5e39edf559684e59cc13f40be53448785c604b51`) and the chart (`sha256:ace71af2a6ef5e8163ae397ea2e0b33e46f7cbdd3e266184346bdaa635d7e1ff`) of 0.2.3 can be pulled, so both are public; `cosign verify` with the identity of the workflow passes for both; `gh attestation verify` passes for the image (`oci://ghcr.io/zystem/imagepin:0.2.3`) and for the downloaded `imagepin-0.2.3.tgz` (exit code 0, its output was not kept); the image without settings exits with code 2. The release has the assets `imagepin-0.2.3.tgz`, `imagepin-0.2.3.tgz.intoto.jsonl`, `SHA256SUMS` and `SHA256SUMS.sigstore.json`. SLSA Build L2 is claimed, not L3. Not run: `cosign verify-attestation`, and whether the Scorecard check `Signed-Releases` counts the `.intoto.jsonl` (it is read on the next Scorecard run).
 
 ## Run in a real cluster on 2026-12-11
 

@@ -71,6 +71,31 @@ jobs:
           path: build/analyze/*.xml
           retention-days: 14
 
+  coverage:
+    # Statement coverage of src/ by the unit tests (tools/coverage.py, gcov over the C with the Nim line numbers), at least 80%.
+    # And the build is repeatable: two builds of the same source are the same file (tools/repro.py). Same image as `test`.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: ghcr.io/zystem/nim:2.4.2-alpine@sha256:cf5ea1b07d979a70b8dc0aec4481981bd345ddbc9306c3092d703e2e565f93d4
+    steps:
+      - run: apk add --no-cache gcc musl-dev openssl-dev git python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: nimble install --depsOnly -y
+      - run: python3 -I tools/test_coverage.py --junit build/coverage/test_coverage.xml
+      - run: python3 -I tools/test_repro.py --junit build/coverage/test_repro.xml
+      - run: python3 -I tools/coverage.py --out build/coverage/work --min 80 --junit build/coverage/coverage.xml
+      - run: python3 -I tools/repro.py --junit build/coverage/repro.xml
+      - run: python3 -I tools/junit_check.py build/coverage test_coverage test_repro coverage repro
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage-results
+          path: build/coverage/*.xml
+          retention-days: 14
+
   chart:
     # helm lint, the rendered chart, and promtool's rule tests of the alerts. helm and python3 (with PyYAML) are on the runner.
     runs-on: ubuntu-latest

@@ -100,8 +100,8 @@ class Recorder(unittest.TextTestResult):
         self.cases.append((test, "skipped", reason))
 
 
-def write_junit(path, result):
-    suite = ET.Element("testsuite", name="analyze", tests=str(len(result.cases)),
+def write_junit(path, result, name="analyze"):
+    suite = ET.Element("testsuite", name=name, tests=str(len(result.cases)),
                        failures=str(len(result.failures)), errors=str(len(result.errors)),
                        skipped=str(len(result.skipped)))
     for test, kind, text in result.cases:

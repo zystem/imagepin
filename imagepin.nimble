@@ -18,9 +18,18 @@ requires "unittest2 == 0.3.0"
 
 # Tasks
 
-task buildPinner, "Builds the release binary":
+proc quoted(s: string): string = "'" & s.replace("'", "'\\''") & "'"
+
+task buildPinner, "Builds the release binary (honors CC, CFLAGS and LDFLAGS from the environment, and keeps debug information when CFLAGS asks for it)":
   mkDir "build"
-  exec "nim c -d:release -d:ssl --threads:on --mm:orc --nimcache:build/nimcache --out:build/imagepin src/imagepin.nim"
+  var extra = ""
+  if getEnv("CC").len > 0:
+    extra &= " --gcc.exe:" & quoted(getEnv("CC")) & " --gcc.linkerexe:" & quoted(getEnv("CC"))
+  if getEnv("CFLAGS").len > 0:
+    extra &= " --passC:" & quoted(getEnv("CFLAGS"))
+  if getEnv("LDFLAGS").len > 0:
+    extra &= " --passL:" & quoted(getEnv("LDFLAGS"))
+  exec "nim c -d:release -d:ssl --threads:on --mm:orc --nimcache:build/nimcache --out:build/imagepin" & extra & " src/imagepin.nim"
 
 task test, "Runs the tests and writes JUnit XML to build/test-results":
   mkDir "build/test-results"

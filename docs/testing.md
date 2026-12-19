@@ -80,7 +80,7 @@ Run on 2026-12-16 on a laptop with clang 18.1.3 and Nim 2.4.0: 60 seconds for ea
 `.github/workflows/release.yml` runs when a tag `vX.Y.Z` is pushed:
 
 1. all jobs of `ci.yml` (it is called as a reusable workflow);
-2. `tools/release.py check`: the tag is on `main`, its version equals the one in `imagepin.nimble` and the `version` and `appVersion` of `helm/imagepin/Chart.yaml`, and `CHANGELOG.md` has a section `## X.Y.Z - date`, which becomes the release notes;
+2. `tools/release.py check`: the tag is annotated and signed (SSH or PGP; the check sees that a signature is there, GitHub verifies it and shows Verified when the key is registered in the account of the signer), the tag is on `main`, its version equals the one in `imagepin.nimble` and the `version` and `appVersion` of `helm/imagepin/Chart.yaml`, and `CHANGELOG.md` has a section `## X.Y.Z - date`, which becomes the release notes;
 3. the image `ghcr.io/zystem/imagepin:X.Y.Z` (linux/amd64, with SBOM and provenance), which must stop with exit code 2 without settings;
 4. the chart `oci://ghcr.io/zystem/charts/imagepin` (`tools/release.py chart`);
 5. keyless Sigstore signatures of the image and the chart, a build provenance attestation of the image, a signed `SHA256SUMS` of the chart package and the SBOM;

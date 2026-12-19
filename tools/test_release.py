@@ -55,11 +55,13 @@ class Tree:
 
 
 class Check(unittest.TestCase):
-    def run_check(self, tree, tag="v0.1.0", on_branch=True):
+    def run_check(self, tree, tag="v0.1.0", on_branch=True, tag_object="object x\n-----BEGIN SSH SIGNATURE-----\n"):
         calls = []
 
         def run(cmd, **kw):
             calls.append(cmd)
+            if cmd[1] == "cat-file":
+                return Done(0 if tag_object is not None else 128, stdout=tag_object or "")
             return Done(0 if on_branch else 1)
         rc = release.check(tree.root, tag, tree.notes, "origin/main", run=run)
         return rc, calls
@@ -69,7 +71,19 @@ class Check(unittest.TestCase):
         rc, calls = self.run_check(t)
         self.assertEqual(rc, 0)
         self.assertEqual(t.notes.read_text(), "First release.\n\n- One tag.\n")
-        self.assertEqual(calls, [["git", "merge-base", "--is-ancestor", "v0.1.0^{commit}", "origin/main"]])
+        self.assertEqual(calls, [["git", "merge-base", "--is-ancestor", "v0.1.0^{commit}", "origin/main"],
+                                 ["git", "cat-file", "tag", "v0.1.0"]])
+
+    def test_unsigned_or_lightweight_tag_fails(self):
+        for obj in (None, "object x\ntag v0.1.0\n\nmessage only\n"):
+            t = Tree()
+            rc, _ = self.run_check(t, tag_object=obj)
+            self.assertEqual(rc, 1, obj)
+            self.assertFalse(t.notes.exists())
+
+    def test_pgp_signature_is_accepted(self):
+        rc, _ = self.run_check(Tree(), tag_object="x\n-----BEGIN PGP SIGNATURE-----\n")
+        self.assertEqual(rc, 0)
 
     def test_tag_not_on_branch_fails(self):
         t = Tree()

@@ -9,11 +9,16 @@
   chart --version X.Y.Z --registry oci://HOST/PATH --dist DIR
       Packages the chart into DIR, pushes it, and prints "digest=sha256:..."
       (also into $GITHUB_OUTPUT when that is set).
+  sbom --image REF@DIGEST --out FILE
+      Reads the SPDX SBOM that the image build attached to the image
+      (docker buildx imagetools inspect) and writes it to FILE; fails when it
+      is missing, is not SPDX JSON, or lists no package.
 
 Exit code 0 on success, 1 on a failed check or command, 2 on bad arguments.
 Needs git for check, helm for chart; python3 only otherwise.
 """
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -111,6 +116,27 @@ def chart(root, version, registry, dist, run=subprocess.run):
     return 0
 
 
+def sbom(image, out, run=subprocess.run):
+    r = run(["docker", "buildx", "imagetools", "inspect", image, "--format", "{{ json .SBOM.SPDX }}"],
+            capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.stderr.write(r.stderr)
+        return fail("docker buildx imagetools inspect failed")
+    try:
+        doc = json.loads(r.stdout)
+    except ValueError:
+        return fail("the SBOM of %s is not JSON (is it attached to the image?)" % image)
+    if not isinstance(doc, dict) or not str(doc.get("spdxVersion", "")).startswith("SPDX-"):
+        return fail("the SBOM of %s is not an SPDX document" % image)
+    if not doc.get("packages"):
+        return fail("the SBOM of %s lists no package" % image)
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(doc, indent=1) + "\n")
+    print("sbom: %d package(s) written to %s" % (len(doc["packages"]), out))
+    return 0
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -122,7 +148,12 @@ def main(argv):
     h.add_argument("--version", required=True)
     h.add_argument("--registry", required=True)
     h.add_argument("--dist", required=True)
+    s = sub.add_parser("sbom")
+    s.add_argument("--image", required=True)
+    s.add_argument("--out", required=True)
     args = parser.parse_args(argv)
+    if args.cmd == "sbom":
+        return sbom(args.image, args.out)
     if args.cmd == "check":
         return check(ROOT, args.tag, args.notes, args.branch)
     return chart(ROOT, args.version, args.registry, args.dist)

@@ -7,7 +7,7 @@ _Kind: how-to._ Prepare Harbor first: [Harbor setup](harbor-setup.md).
 A release (a tag `vX.Y.Z`) publishes the image `ghcr.io/zystem/imagepin:X.Y.Z` (linux/amd64 only) and the chart `oci://ghcr.io/zystem/charts/imagepin`, both signed with Sigstore by the release workflow. The versions are in [CHANGELOG.md](../CHANGELOG.md); what was run is in [status](status.md). To build the image yourself:
 
 ```bash
-docker build -t ghcr.io/zystem/imagepin:0.2.3 .
+docker build -t ghcr.io/zystem/imagepin:0.2.4 .
 ```
 
 Push it to a registry that the cluster can pull from (not necessarily Harbor; if it is Harbor, the image of imagepin is itself pinned by imagepin once it runs).
@@ -15,12 +15,12 @@ Push it to a registry that the cluster can pull from (not necessarily Harbor; if
 To check the signature of a published image (run for 0.1.0, 0.2.0, 0.2.1, 0.2.2 and 0.2.3, it passed):
 
 ```bash
-cosign verify ghcr.io/zystem/imagepin:0.2.3 \
+cosign verify ghcr.io/zystem/imagepin:0.2.4 \
   --certificate-identity-regexp '^https://github.com/zystem/imagepin/.github/workflows/release.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-The same command with `ghcr.io/zystem/charts/imagepin:0.2.3` checks the chart.
+The same command with `ghcr.io/zystem/charts/imagepin:0.2.4` checks the chart.
 
 From the next release on, the image and the chart archive also have a signed build provenance (GitHub artifact attestations, SLSA Build L2; L3 is not claimed). The bundle of the archive is a release asset, `imagepin-X.Y.Z.tgz.intoto.jsonl`. The release job runs both checks below on its own files and stops if one fails. Not run yet: no release has been made with this step, so the output is not shown here.
 
@@ -38,7 +38,7 @@ The login of Harbor is an **image pull secret** (a Secret of type `kubernetes.io
 Start with a dry run, which reads everything and writes nothing. From the published chart (it needs no login to pull; the install itself was not run):
 
 ```bash
-helm upgrade --install imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.2.3 \
+helm upgrade --install imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.2.4 \
   --namespace imagepin --create-namespace \
   --set clusterName=prod-1 \
   --set harbor.apiUrl=https://harbor.example/api/v2.0 \
@@ -61,7 +61,7 @@ Lines like `dry run: would …` (add or move the tag `imagepin-prod-1` in `proje
 ## 4. Switch the dry run off
 
 ```bash
-helm upgrade imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.2.3 \
+helm upgrade imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.2.4 \
   --namespace imagepin --reuse-values --set dryRun=false
 ```
 

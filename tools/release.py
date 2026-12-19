@@ -2,7 +2,9 @@
 """Steps of the release workflow (.github/workflows/release.yml) that need more than one command.
 
   check --tag vX.Y.Z --notes FILE [--branch origin/main]
-      Fails unless the tag is on the branch, the version of the tag equals the
+      Fails unless the tag is signed (an annotated tag with an SSH or PGP
+      signature; the signature is not verified here, GitHub shows it as Verified
+      when the key is registered), the tag is on the branch, the version of the tag equals the
       version in imagepin.nimble and the version and appVersion in
       helm/imagepin/Chart.yaml, and CHANGELOG.md has a non-empty section
       "## X.Y.Z - <date>". Writes that section to FILE (the release notes).
@@ -27,6 +29,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TAG = re.compile(r"^v(\d+\.\d+\.\d+)$")
+SIGNATURES = ("-----BEGIN SSH SIGNATURE-----", "-----BEGIN PGP SIGNATURE-----")
 DIGEST = re.compile(r"^Digest: (sha256:[0-9a-f]{64})$", re.M)
 
 
@@ -79,6 +82,11 @@ def check(root, tag, notes, branch, run=subprocess.run):
         r = run(["git", "merge-base", "--is-ancestor", tag + "^{commit}", branch], cwd=root)
         if r.returncode != 0:
             errors.append("%s is not on %s" % (tag, branch))
+        r = run(["git", "cat-file", "tag", tag], cwd=root, capture_output=True, text=True)
+        if r.returncode != 0:
+            errors.append("%s is not an annotated tag (make it with git tag -s)" % tag)
+        elif not any(m in r.stdout for m in SIGNATURES):
+            errors.append("%s is not signed (make it with git tag -s)" % tag)
     for e in errors:
         fail(e)
     if errors:

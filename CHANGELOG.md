@@ -2,6 +2,15 @@
 
 Each release has a section `## X.Y.Z - YYYY-MM-DD`. The release workflow takes the section of the tag as the notes of the GitHub release, and stops when there is none.
 
+## 0.2.4 - 2026-12-19
+
+No change in the program: the image behaves as 0.2.3. This release changes what the release publishes and what CI checks.
+
+- The release saves the SPDX SBOM of the image as the asset `imagepin-0.2.4.spdx.json` (`tools/release.py sbom`; the release stops if the SBOM is missing or lists no package). It is in the signed `SHA256SUMS`. Not run before this release.
+- The release stops unless the tag is annotated and signed (`git tag -s`; an SSH or PGP signature in the tag object). GitHub shows it as Verified when the key is registered in the signer's account.
+- CI: static analysis of the C that Nim generates (Clang Static Analyzer, a reasoned list of known reports), statement coverage of the unit tests (at least 80%) and a repeatable-build check, all required checks. The build honors `CC`, `CFLAGS` and `LDFLAGS`. See [docs/testing.md](docs/testing.md).
+- Docs: `GOVERNANCE.md` (a second maintainer is invited, not accepted yet), `docs/security.md`, `docs/roadmap.md`, and the criteria of the OpenSSF badge.
+
 ## 0.2.3 - 2026-12-17
 
 - A Harbor answer of HTTP 200 that starts with `{` or `[` but is cut or broken is now reported as `Harbor answered HTTP 200 with JSON that cannot be read (...)`, not as a `yyjson` parser message. Found by the first fuzz run; the program already caught the error, only the message changes.

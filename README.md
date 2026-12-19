@@ -36,7 +36,7 @@ Pods show what runs now. The templates of the other kinds show what will run: a 
 The chart and the image are public and signed. You need a robot account in Harbor first: [Harbor setup](docs/harbor-setup.md), step 1. Start with a dry run, which reads everything and writes nothing:
 
 ```bash
-helm upgrade --install imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.2.3 \
+helm upgrade --install imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.2.4 \
   --namespace imagepin --create-namespace \
   --set clusterName=prod-1 \
   --set harbor.apiUrl=https://harbor.example/api/v2.0 \
@@ -55,7 +55,7 @@ kubectl -n imagepin logs deploy/imagepin
 Lines `dry run: would …` are the writes; `cycle done: in use=… pinned=… missing=… failed=…` closes each cycle. Then switch the dry run off:
 
 ```bash
-helm upgrade imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.2.3 \
+helm upgrade imagepin oci://ghcr.io/zystem/charts/imagepin --version 0.2.4 \
   --namespace imagepin --reuse-values --set dryRun=false
 ```
 

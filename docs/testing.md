@@ -83,8 +83,9 @@ Run on 2026-12-16 on a laptop with clang 18.1.3 and Nim 2.4.0: 60 seconds for ea
 2. `tools/release.py check`: the tag is on `main`, its version equals the one in `imagepin.nimble` and the `version` and `appVersion` of `helm/imagepin/Chart.yaml`, and `CHANGELOG.md` has a section `## X.Y.Z - date`, which becomes the release notes;
 3. the image `ghcr.io/zystem/imagepin:X.Y.Z` (linux/amd64, with SBOM and provenance), which must stop with exit code 2 without settings;
 4. the chart `oci://ghcr.io/zystem/charts/imagepin` (`tools/release.py chart`);
-5. keyless Sigstore signatures of the image and the chart, a build provenance attestation of the image, a signed `SHA256SUMS` of the chart package;
-6. a GitHub release with the chart package and the checksums.
+5. keyless Sigstore signatures of the image and the chart, a build provenance attestation of the image, a signed `SHA256SUMS` of the chart package and the SBOM;
+6. the SPDX SBOM that the image build attached to the image, saved as `imagepin-X.Y.Z.spdx.json` (`tools/release.py sbom`; the step fails if it is missing or lists no package);
+7. a GitHub release with the chart package, its provenance bundle, the SBOM and the checksums.
 
 To release: raise the version in `imagepin.nimble` and `Chart.yaml`, add the CHANGELOG section, merge, then tag the merge commit on `main` and push the tag. Run on GitHub for 0.1.0 on 2026-12-10, and for later versions as the status page says (see [status](status.md)).
 

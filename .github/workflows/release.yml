@@ -117,10 +117,16 @@ jobs:
           gh attestation verify "oci://$IMAGE@$IMAGE_DIGEST" --repo "$GITHUB_REPOSITORY"
           gh attestation verify "build/dist/imagepin-$VERSION.tgz" --repo "$GITHUB_REPOSITORY"
 
+      - name: SBOM of the image (SPDX), as a release file
+        env:
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: python3 -I tools/release.py sbom --image "$IMAGE@$IMAGE_DIGEST" --out "build/dist/imagepin-$VERSION.spdx.json"
+
       - name: Checksums of the release files, signed
         working-directory: build/dist
         run: |
-          sha256sum imagepin-*.tgz > SHA256SUMS
+          sha256sum imagepin-*.tgz imagepin-*.spdx.json > SHA256SUMS
           cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
 
       - name: Publish
@@ -134,4 +140,4 @@ jobs:
             "$IMAGE" "$VERSION" "$IMAGE_DIGEST" "$CHART" "$VERSION" "$CHART_DIGEST" >> "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" \
             --notes-file "$RUNNER_TEMP/notes.md" \
-            build/dist/imagepin-*.tgz build/dist/imagepin-*.tgz.intoto.jsonl build/dist/SHA256SUMS build/dist/SHA256SUMS.sigstore.json
+            build/dist/imagepin-*.tgz build/dist/imagepin-*.tgz.intoto.jsonl build/dist/imagepin-*.spdx.json build/dist/SHA256SUMS build/dist/SHA256SUMS.sigstore.json

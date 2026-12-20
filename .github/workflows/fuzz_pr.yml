@@ -1,0 +1,25 @@
+name: fuzz (pull request)
+
+# The short fuzz run of a pull request is the shared workflow of zystem/ci (pinned by hash). It runs
+# the one entry point of the project, tools/fuzz.py, in the image of .clusterfuzzlite/Dockerfile
+# (clang, libFuzzer, Nim): the saved crashes and the corpus are replayed first, then the four
+# targets of tests/fuzz are fuzzed for 5 minutes. The verdict is read from the JUnit XML.
+# No `paths` filter: `fuzz / tools/fuzz.py` is a required check of the branch rules, and a
+# required check that never starts blocks the pull request.
+on:
+  pull_request:
+
+permissions: read-all
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    permissions:
+      contents: read
+    uses: zystem/ci/.github/workflows/fuzz-pr-libfuzzer.yml@767c83721ab8e03fbd7f039a14110a2822a662c7 # v0.1.0
+    with:
+      seconds: 300
+      dockerfile: .clusterfuzzlite/Dockerfile

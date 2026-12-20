@@ -1,8 +1,8 @@
 # Making a release
 
-_Kind: how-to._ For a maintainer: either person with write access to the repository ([GOVERNANCE.md](../GOVERNANCE.md)). A release is a signed tag `vX.Y.Z` on `main`. The workflow [`release.yml`](../.github/workflows/release.yml) does the rest: the tests again, the image and the chart in `ghcr.io`, the signatures (keyless), the build provenance, the SBOM, and the GitHub release. It needs no secret that a person holds: it signs with its own short-lived identity and publishes with the token of the run. What each step of the workflow checks is in [testing.md](testing.md#release).
+_Kind: how-to._ For a maintainer: either person with write access to the repository ([GOVERNANCE.md](../GOVERNANCE.md)). A release is a signed tag `vX.Y.Z` on `main`. The workflow [`release.yml`](../.github/workflows/release.yml) does the rest: the tests again, the image and the chart in `ghcr.io` (its job `build`), then the shared workflow [`release-program.yml` of zystem/ci](https://github.com/zystem/ci) (its job `release`): the signatures (keyless), the build provenance, the SBOM of the source, the checksums, the check of all of it, and the GitHub release. It needs no secret that a person holds: it signs with its own short-lived identity and publishes with the token of the run. What each step of the workflow checks is in [testing.md](testing.md#release).
 
-**Run so far:** the owner made 0.1.0 to 0.2.4 with this workflow (the last on 2026-12-19); only the tag of 0.2.4 is signed, the steps of signing and of the SBOM ran first for it. A release made by the second maintainer has **not been run** yet; the first one is the check that the access is enough (see the end of this page).
+**Run so far:** the owner made 0.1.0 to 0.2.4 with this workflow (the last on 2026-12-19); only the tag of 0.2.4 is signed, the steps of signing and of the SBOM ran first for it. The shared workflow of zystem/ci replaces the signing steps from 0.2.5 on and has **not been run** for imagepin yet: the first release made with it is its proof (the signer of every signature is then `zystem/ci/.github/workflows/release-program.yml`). A release made by the second maintainer has **not been run** yet; the first one is the check that the access is enough (see the end of this page).
 
 ## Before
 
@@ -39,9 +39,9 @@ _Kind: how-to._ For a maintainer: either person with write access to the reposit
 ## After
 
 11. Check what was made, as a user would ([install.md](install.md#1-get-the-image)):
-    - the release has the assets `imagepin-X.Y.Z.tgz`, `imagepin-X.Y.Z.tgz.intoto.jsonl`, `imagepin-X.Y.Z.spdx.json`, `SHA256SUMS` and `SHA256SUMS.sigstore.json`;
+    - the release has the assets `imagepin-X.Y.Z.tgz`, `imagepin-X.Y.Z.tgz.intoto.jsonl`, `imagepin-vX.Y.Z.spdx.json` (the SBOM of the source; from 0.2.5 on), `SHA256SUMS` and `SHA256SUMS.sigstore.json`;
     - `cosign verify` of the image and of the chart passes (the commands are in [install.md](install.md#1-get-the-image));
-    - `gh attestation verify oci://ghcr.io/zystem/imagepin:X.Y.Z --repo zystem/imagepin` passes (the workflow ran it too);
+    - `gh attestation verify oci://ghcr.io/zystem/imagepin:X.Y.Z --repo zystem/imagepin --signer-workflow zystem/ci/.github/workflows/release-program.yml` passes (the workflow ran it too);
     - the tag shows **Verified** on GitHub (`gh api repos/zystem/imagepin/git/tags/<sha of the tag> --jq .verification`: `"verified": true`).
 12. Write what was run into [status.md](status.md) in a pull request, with the date and the run, and what was not run.
 
@@ -62,6 +62,6 @@ Add the public key to your GitHub account as a **signing key** (Settings → SSH
 ## What the second maintainer needs, and what was not checked
 
 - **Write access to the repository.** It is enough to push a tag; no ruleset covers tags. The ruleset of `main` still applies: a change goes through a pull request and the required checks.
-- **No secret.** The workflow signs keylessly and publishes with the token of the run, whose permissions are set in `release.yml` for the job (`contents`, `packages`, `id-token`, `attestations` write).
+- **No secret.** The workflow signs keylessly and publishes with the token of the run, whose permissions are set in `release.yml` for the jobs (`packages` write for `build`; `contents`, `packages`, `id-token`, `attestations` write for `release`).
 - **The packages in `ghcr.io`** are the ones that the repository published; the workflow pushes new versions to them with the token of the run. Whether that works when the tag is pushed by the second maintainer is **not run**: it should, because the token is the repository's, not the person's, but the first release made by that person is the proof. If the push is refused, the package must be linked to the repository with write access for Actions (Packages → Package settings → Manage Actions access), which only the owner can do.
 - **Settings, packages and the badge entry** stay with the owner ([GOVERNANCE.md](../GOVERNANCE.md)).

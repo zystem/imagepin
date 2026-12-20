@@ -22,7 +22,7 @@ cosign verify ghcr.io/zystem/imagepin:0.2.4 \
 
 The same command with `ghcr.io/zystem/charts/imagepin:0.2.4` checks the chart.
 
-**From the first release made with the shared workflow of zystem/ci**, the signer is that workflow, not `release.yml` of this repository. Not run yet: no release has been made so, so the commands below were not run and no output is shown.
+**From the first release made with the shared workflow of zystem/ci**, the signer is that workflow, not `release.yml` of this repository. Run for 0.2.5 on 2026-12-20: `cosign verify` of the image, of the chart and of `SHA256SUMS` passed (run by the session of zystem/ci; the output is not shown here).
 
 ```bash
 cosign verify ghcr.io/zystem/imagepin:X.Y.Z \
@@ -30,7 +30,7 @@ cosign verify ghcr.io/zystem/imagepin:X.Y.Z \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-From the next release on, the image and the chart archive also have a signed build provenance (GitHub artifact attestations, SLSA Build L2; L3 is not claimed). The bundle of the archive is a release asset, `imagepin-X.Y.Z.tgz.intoto.jsonl`. The release job runs both checks below on its own files and stops if one fails. Not run yet: no release has been made with this step, so the output is not shown here.
+From 0.2.3 on, the image and the chart archive also have a signed build provenance (GitHub artifact attestations, SLSA Build L2; L3 is not claimed). The bundle of the archive is a release asset, `imagepin-X.Y.Z.tgz.intoto.jsonl`. The release job runs both checks below on its own files and stops if one fails. Run for 0.2.5 on 2026-12-20, with `--signer-workflow zystem/ci/.github/workflows/release-program.yml`: both commands ended with exit code 0. `gh` prints nothing when its output is not a terminal, so the exit code is the evidence; run on a terminal to see the policy and the signer.
 
 ```bash
 gh attestation verify oci://ghcr.io/zystem/imagepin:X.Y.Z --repo zystem/imagepin --signer-workflow zystem/ci/.github/workflows/release-program.yml

@@ -22,7 +22,7 @@ With these two, the worst that a caller who controlled imagepin could do is: rea
 | It does not trust what it reads. A Kubernetes object or a Harbor answer that is cut, wrong, or hostile is an error that is counted, not a crash and not a write. | every JSON that is read goes through a parser that reports an error, and the readers raise only their own error types | the four fuzz targets of [testing.md](testing.md#fuzzing); a fault found by the first run is mended with a test |
 | A dry run writes nothing to Harbor. | `dryRun` is checked before every write | `t_pinner` |
 | The container runs as a user without rights: not root, no added capabilities, a read-only root file system, `seccompProfile: RuntimeDefault`, no privilege escalation. | the defaults of the chart | `helm/imagepin/values.yaml`; `helm lint` in CI |
-| The image and the chart that you pull are the ones that the project built. | both are signed with Sigstore (keyless), with a build provenance (GitHub artifact attestations); the release job checks the provenance before it publishes | [install.md](install.md), [status.md](status.md) (SLSA Build L2; L3 is not claimed) |
+| The image and the chart that you pull are the ones that the project built. | both are signed with Sigstore (keyless), with a build provenance (GitHub artifact attestations); the shared release workflow of zystem/ci (signer of every signature from 0.2.5 on) checks the provenance before it publishes | [install.md](install.md), [status.md](status.md) (SLSA Build L2; L3 is not claimed) |
 
 ## What you cannot expect
 

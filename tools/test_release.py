@@ -155,28 +155,6 @@ class Chart(unittest.TestCase):
         self.assertEqual(release.chart(t.root, "0.1.0", "oci://r", dist, run=run), 1)
 
 
-class Sbom(unittest.TestCase):
-    GOOD = '{"spdxVersion": "SPDX-2.3", "packages": [{"name": "imagepin"}]}'
-
-    def run_sbom(self, done):
-        with tempfile.TemporaryDirectory() as d:
-            out = Path(d) / "a" / "x.spdx.json"
-            rc = release.sbom("ghcr.io/o/i@sha256:ab", out, run=lambda cmd, **kw: done)
-            return rc, out.is_file() and json.loads(out.read_text())
-
-    def test_good_sbom_is_written(self):
-        rc, doc = self.run_sbom(Done(stdout=self.GOOD))
-        self.assertEqual(rc, 0)
-        self.assertEqual(doc["packages"][0]["name"], "imagepin")
-
-    def test_bad_sbom_fails_and_writes_nothing(self):
-        for done in (Done(rc=1, stderr="no"), Done(stdout="null"), Done(stdout="not json"),
-                     Done(stdout='{"spdxVersion": "x", "packages": [1]}'),
-                     Done(stdout='{"spdxVersion": "SPDX-2.3", "packages": []}')):
-            rc, wrote = self.run_sbom(done)
-            self.assertEqual((rc, wrote), (1, False), done.stdout)
-
-
 class Cli(unittest.TestCase):
     def test_bad_arguments_exit_2(self):
         r = subprocess.run([sys.executable, "-I", str(HERE / "release.py"), "check"], capture_output=True)

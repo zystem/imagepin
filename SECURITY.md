@@ -23,4 +23,4 @@ Only the latest release gets fixes: a version is supported from the day it is re
 
 ## Verify a release
 
-The image and the chart are signed with Sigstore (keyless), see [docs/install.md](docs/install.md).
+The image and the chart are signed with Sigstore (keyless), see [docs/install.md](docs/install.md). Up to 0.2.4 the signer is `release.yml` of this repository; from the first release made with the shared workflow of zystem/ci on, the signer of the signatures and of the provenance is `zystem/ci/.github/workflows/release-program.yml` (the commands are in the same page; not run yet for imagepin).

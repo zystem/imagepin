@@ -11,7 +11,8 @@
 | [troubleshooting.md](troubleshooting.md) | how-to (by message) | a log line or an alert fired |
 | [faq.md](faq.md) | explanation (short answers) | questions that come up |
 | [status.md](status.md) | reference | what was run, on what, and when |
-| [testing.md](testing.md) | how-to | run and extend the tests, make a release |
+| [testing.md](testing.md) | how-to | run and extend the tests, what the release workflow checks |
+| [releasing.md](releasing.md) | how-to | make a release (a maintainer) |
 | [security.md](security.md) | explanation | what to expect and not to expect in security, the threats |
 | [dependencies.md](dependencies.md) | explanation | what imagepin depends on, how it picks, gets and tracks it |
 | [roadmap.md](roadmap.md) | explanation | what is planned and what is not |

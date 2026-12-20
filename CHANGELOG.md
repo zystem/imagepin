@@ -2,6 +2,14 @@
 
 Each release has a section `## X.Y.Z - YYYY-MM-DD`. The release workflow takes the section of the tag as the notes of the GitHub release, and stops when there is none.
 
+## 0.2.5 - 2026-12-20
+
+No change in the program: the image behaves as 0.2.4. This release changes how the release is signed and what CI uses.
+
+- The release is signed and published by the shared workflow `release-program.yml` of [zystem/ci](https://github.com/zystem/ci) (v0.1.1, pinned by commit). The signer of the signatures and of the provenance is that workflow, so verify with `--signer-workflow zystem/ci/.github/workflows/release-program.yml` (see [docs/install.md](docs/install.md)). New or changed release files: the SBOM is `imagepin-v0.2.5.spdx.json` and is of the source (the SBOM of the image stays attached to the image), the SBOM has its own attestation, and `SHA256SUMS` lists the files. Not run before this release.
+- CI: the DCO check, the Scorecard run and the fuzz run of a pull request are shared workflows of zystem/ci. The fuzz run uses `tools/fuzz.py`; it has the flag `--cache DIR` for the Nim packages and the compiler caches. The required checks are now `dco / Signed-off-by` and `fuzz / tools/fuzz.py` (the checks `fuzz` and `replay` are one). See [docs/testing.md](docs/testing.md).
+- Docs: how to make a release (`docs/releasing.md`) and the table "If one maintainer cannot go on" (`GOVERNANCE.md`).
+
 ## 0.2.4 - 2026-12-19
 
 No change in the program: the image behaves as 0.2.3. This release changes what the release publishes and what CI checks.

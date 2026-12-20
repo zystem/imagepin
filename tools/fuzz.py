@@ -1,17 +1,26 @@
 #!/usr/bin/env python3
 """Builds and runs the fuzz targets of tests/fuzz (libFuzzer through C with clang).
 
-  fuzz.py build [--out DIR]                 build every target into DIR (default build/fuzz)
-  fuzz.py run [--build] [--seconds N] [--junit FILE]  replay the corpus and the saved crashes, then fuzz N seconds
-                                            (N = 0: replay only)
-
-The verdict is JUnit XML (one testcase per target); the exit code is 1 when a
-target crashed or did not run. Crashing inputs are kept in DIR/found.
+  fuzz.py --seconds N --corpus DIR --crashes DIR --junit FILE
+      The one entry point, the same in every repository: builds the targets, divides N seconds among
+      them and fuzzes. DIR/<target>/ of --corpus is the corpus that outlives the run: it is seeded from
+      tests/fuzz/corpus/<target> when empty and merged (libFuzzer -merge=1) at the end. A failing input
+      is written to DIR/<target>/ of --crashes. The saved crashes and the regression corpus of the
+      repository (tests/fuzz/crashes, tests/fuzz/corpus) are replayed first. N = 0 only replays.
+      The JUnit file has one case per target with the properties seconds_requested, seconds_measured,
+      execs and corpus_files. Exit code 0 only when no target failed and each one measured at least
+      90 % of its seconds. The Nim packages are fetched first (nimble install --depsOnly; --no-install-deps
+      skips it); the fuzzing needs no network and no token. Before the build it stops when vm.mmap_rnd_bits is above 28.
+  fuzz.py build [--out DIR]
+      Builds every target into DIR (default build/fuzz); ClusterFuzzLite calls it (.clusterfuzzlite/build.sh).
 """
 import argparse
 import os
+import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 import zipfile
@@ -54,7 +63,7 @@ def build(out):
         seed_zip(out, name)
         cmd = ["nim", "c", "--cc:clang", "-d:release", "-d:useMalloc", "-d:ssl", "--threads:on",
                "--noMain:on", "--mm:orc", "--path:" + str(ROOT / "src")] + sanitizer_flags() + [
-               "--nimcache:" + str(ROOT / "build" / "fuzz-cache" / name), "--hints:off", "--warnings:off",
+               "--nimcache:" + str(out / "nimcache" / name), "--hints:off", "--warnings:off",
                "--out:" + str(out / ("fuzz_" + name)), str(FUZZ / ("fuzz_" + name + ".nim"))]
         print("build", name, flush=True)
         if subprocess.run(cmd, cwd=ROOT).returncode != 0:
@@ -62,68 +71,161 @@ def build(out):
     return 1 if failed else 0
 
 
-def run_target(out, name, seconds):
+MIN_SHARE = 0.9          # a target must measure at least this part of its seconds
+MAX_MMAP_RND_BITS = 28   # an ASan binary of an old libasan crashes at start above this
+
+
+def mmap_rnd_bits(path="/proc/sys/vm/mmap_rnd_bits"):
+    """The value of vm.mmap_rnd_bits, or None when it cannot be read (it may be readable by root only)."""
+    try:
+        return int(Path(path).read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def seed_corpus(name, live):
+    """Copies the seed corpus of the repository into the folder of the target when that is empty."""
+    live.mkdir(parents=True, exist_ok=True)
+    if any(live.iterdir()):
+        return 0
+    n = 0
+    for f in sorted((FUZZ / "corpus" / name).glob("*")):
+        if f.is_file():
+            shutil.copy2(f, live / f.name)
+            n += 1
+    return n
+
+
+def final_stat(stderr, key):
+    """A number from the `stat::KEY: N` lines that libFuzzer prints with -print_final_stats=1."""
+    m = re.search(r"^stat::%s:\s*(\d+)" % re.escape(key), stderr, re.M)
+    return int(m.group(1)) if m else 0
+
+
+def files_in(d):
+    return sorted(f for f in d.iterdir() if f.is_file()) if d.is_dir() else []
+
+
+def merge_corpus(exe, live):
+    """Merges the corpus so that it does not grow without end: the inputs that add coverage are kept.
+    Returns an error text, or "" (the corpus is left as it was when the merge fails)."""
+    with tempfile.TemporaryDirectory(dir=live.parent) as tmp:
+        keep = Path(tmp)
+        r = subprocess.run([str(exe), "-merge=1", str(keep), str(live)], capture_output=True, text=True)
+        if r.returncode != 0 or not any(keep.iterdir()):
+            return "merge failed with exit code %d: %s" % (r.returncode, r.stderr[-500:])
+        for f in files_in(live):
+            f.unlink()
+        for f in files_in(keep):
+            shutil.move(str(f), str(live / f.name))
+    return ""
+
+
+def run_target(out, name, seconds, corpus, crashes):
+    """Fuzzes one target; returns a dict with kind (None, "failure" or "error"), text and the measures."""
     exe = out / ("fuzz_" + name)
+    res = {"kind": None, "text": "", "measured": 0.0, "execs": 0, "corpus_files": 0}
     if not exe.is_file():
-        return "error", "not built: " + str(exe), 0.0
-    corpus = FUZZ / "corpus" / name
-    crashes = FUZZ / "crashes" / name
-    found = out / "found" / name
-    live = out / "corpus" / name          # what the run learns; kept as an artifact
-    for d in (corpus, crashes, found, live):
-        d.mkdir(parents=True, exist_ok=True)
-    start = time.monotonic()
+        res.update(kind="error", text="not built: " + str(exe))
+        return res
+    live, found = corpus / name, crashes / name
+    seed_corpus(name, live)
+    found.mkdir(parents=True, exist_ok=True)
+    before = {f.name for f in files_in(found)}
     # libFuzzer: -max_total_time=0 is no limit, so a replay uses -runs=0
     limit = "-runs=0" if seconds == 0 else "-max_total_time=%d" % seconds
-    # the saved crashes are single files given as inputs: libFuzzer replays them first
-    inputs = [str(live), str(corpus)] + [str(f) for f in sorted(crashes.iterdir())]
-    r = subprocess.run([str(exe), limit, "-timeout=20", "-rss_limit_mb=2048",
-                        "-artifact_prefix=" + str(found) + "/"] + inputs,
+    # the saved crashes are single files given as inputs: libFuzzer replays them first; the first folder is the live corpus
+    saved = [str(f) for f in files_in(FUZZ / "crashes" / name)]
+    start = time.monotonic()
+    r = subprocess.run([str(exe), limit, "-timeout=20", "-rss_limit_mb=2048", "-print_final_stats=1",
+                        "-artifact_prefix=" + str(found) + "/", str(live), str(FUZZ / "corpus" / name)] + saved,
                        capture_output=True, text=True)
-    took = time.monotonic() - start
-    if r.returncode != 0 or any(found.iterdir()):
-        return "failure", "exit %d, inputs in %s\n%s" % (r.returncode, found, r.stderr[-3000:]), took
-    return None, "", took
+    res["measured"] = time.monotonic() - start
+    res["execs"] = final_stat(r.stderr, "number_of_executed_units")
+    new = [f.name for f in files_in(found) if f.name not in before]
+    if r.returncode != 0 or new:
+        res.update(kind="failure", text="exit %d, new inputs in %s: %s\n%s" % (r.returncode, found, new, r.stderr[-3000:]))
+    else:
+        problem = merge_corpus(exe, live)
+        if problem:
+            res.update(kind="error", text=problem)
+    res["corpus_files"] = len(files_in(live))
+    if seconds > 0 and res["measured"] < MIN_SHARE * seconds and not res["kind"]:
+        res.update(kind="error", text="measured %.1f s of %d s requested (less than %d %%)" % (res["measured"], seconds, MIN_SHARE * 100))
+    return res
 
 
-def run(out, seconds, junit):
+def write_junit(path, cases):
+    """cases: list of (name, seconds requested, result dict)."""
+    suite = ET.Element("testsuite", name="fuzz", tests=str(len(cases)),
+                       failures=str(sum(1 for c in cases if c[2]["kind"] == "failure")),
+                       errors=str(sum(1 for c in cases if c[2]["kind"] == "error")))
+    for name, requested, res in cases:
+        case = ET.SubElement(suite, "testcase", classname="fuzz", name=name, time="%.1f" % res["measured"])
+        props = ET.SubElement(case, "properties")
+        for key, value in (("seconds_requested", requested), ("seconds_measured", "%.1f" % res["measured"]),
+                           ("execs", res["execs"]), ("corpus_files", res["corpus_files"])):
+            ET.SubElement(props, "property", name=key, value=str(value))
+        if res["kind"]:
+            ET.SubElement(case, res["kind"], message=res["kind"]).text = res["text"]
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    root = ET.Element("testsuites")
+    root.append(suite)
+    ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
+
+
+def install_deps():
+    """Fetches the Nim packages of the project before the fuzzing starts (the runner has no step for it).
+    The fuzzing itself needs no network."""
+    return subprocess.run(["nimble", "install", "--depsOnly", "-y"], cwd=ROOT).returncode
+
+
+def fuzz(seconds, corpus, crashes, junit, out, deps=True):
+    bits = mmap_rnd_bits()
+    if bits is None:
+        print("note: vm.mmap_rnd_bits could not be read here, so it was not checked (the runner must have it at %d or less)" % MAX_MMAP_RND_BITS)
+    elif bits > MAX_MMAP_RND_BITS:
+        print("error: vm.mmap_rnd_bits is %d, above %d: an AddressSanitizer binary of an old libasan then crashes at start; "
+              "the owner sets it with sysctl" % (bits, MAX_MMAP_RND_BITS), file=sys.stderr)
+        return 2
     names = targets()
-    suite = ET.Element("testsuite", name="fuzz")
-    bad = 0
+    if not names:
+        print("error: no fuzz target in %s" % FUZZ, file=sys.stderr)
+        return 2
+    if deps and install_deps() != 0:
+        print("error: nimble could not install the packages of the project", file=sys.stderr)
+        return 1
+    if build(out) != 0:
+        print("error: a target did not build (it is an error case in the JUnit file)", file=sys.stderr)
+    each = seconds // len(names)
+    cases = []
     for name in names:
-        kind, text, took = run_target(out, name, seconds)
-        case = ET.SubElement(suite, "testcase", classname="fuzz", name=name, time="%.1f" % took)
-        if kind:
-            bad += 1
-            ET.SubElement(case, kind, message=kind).text = text
-        print("fuzz", name, kind or "ok", "%.0fs" % took, flush=True)
-    suite.set("tests", str(len(names)))
-    suite.set("failures", str(bad))
+        res = run_target(out, name, each, corpus, crashes)
+        cases.append((name, each, res))
+        print("fuzz %s %s %.0fs requested=%d execs=%d corpus_files=%d" % (
+            name, res["kind"] or "ok", res["measured"], each, res["execs"], res["corpus_files"]), flush=True)
     if junit:
-        Path(junit).parent.mkdir(parents=True, exist_ok=True)
-        root = ET.Element("testsuites")
-        root.append(suite)
-        ET.ElementTree(root).write(junit, encoding="utf-8", xml_declaration=True)
-    return 1 if bad else 0
+        write_junit(junit, cases)
+    return 1 if any(c[2]["kind"] for c in cases) else 0
 
 
 def main(argv):
+    if argv[:1] == ["build"]:
+        b = argparse.ArgumentParser(prog="fuzz.py build")
+        b.add_argument("--out", default=str(ROOT / "build" / "fuzz"))
+        return build(Path(b.parse_args(argv[1:]).out))
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    b = sub.add_parser("build")
-    b.add_argument("--out", default=str(ROOT / "build" / "fuzz"))
-    r = sub.add_parser("run")
-    r.add_argument("--out", default=str(ROOT / "build" / "fuzz"))
-    r.add_argument("--seconds", type=int, default=60)
-    r.add_argument("--junit")
-    r.add_argument("--build", action="store_true", help="build the targets first")
+    ap.add_argument("--seconds", type=int, required=True, help="seconds for all targets together (0: replay only)")
+    ap.add_argument("--corpus", required=True, help="folder that outlives the run: <target>/ for each target")
+    ap.add_argument("--crashes", required=True, help="folder for the failing inputs: <target>/ for each target")
+    ap.add_argument("--junit", required=True, help="JUnit XML file to write")
+    ap.add_argument("--out", default=str(ROOT / "build" / "fuzz"), help="where the targets are built")
+    ap.add_argument("--no-install-deps", action="store_true",
+                    help="do not run nimble install --depsOnly (the packages are there already, e.g. in the image of ClusterFuzzLite)")
     a = ap.parse_args(argv)
-    out = Path(a.out)
-    if a.cmd == "build":
-        return build(out)
-    if a.build and build(out) != 0:
-        return 1
-    return run(out, a.seconds, a.junit)
+    if a.seconds < 0:
+        ap.error("--seconds must not be negative")
+    return fuzz(a.seconds, Path(a.corpus).resolve(), Path(a.crashes).resolve(), a.junit, Path(a.out), deps=not a.no_install_deps)
 
 
 if __name__ == "__main__":

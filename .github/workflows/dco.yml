@@ -1,7 +1,8 @@
 name: DCO
 
 # every commit of a pull request must carry a "Signed-off-by:" line (git commit -s):
-# the Developer Certificate of Origin, see DCO.md and CONTRIBUTING.md; bots are exempt
+# the Developer Certificate of Origin, see DCO.md and CONTRIBUTING.md; bots are exempt.
+# The check is the shared workflow of zystem/ci (its job is named "Signed-off-by").
 on:
   pull_request:
 
@@ -10,14 +11,4 @@ permissions:
 
 jobs:
   dco:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Every commit is signed off
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-        run: python3 -I tools/dco.py "$BASE" "$HEAD"
+    uses: zystem/ci/.github/workflows/dco.yml@767c83721ab8e03fbd7f039a14110a2822a662c7 # v0.1.0

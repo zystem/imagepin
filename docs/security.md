@@ -53,7 +53,7 @@ Nothing else enters: imagepin has no inbound API except `/metrics`, which only a
 | Leaking a credential in a log or an error | errors name the path and the host, never a value; a test keeps it |
 | Missing verification of TLS | the context verifies the peer, and there is no setting that turns it off |
 | Too many rights | list-only RBAC without Secrets; four Harbor rights; a non-root container with no capabilities |
-| A dependency that is vulnerable or replaced | exact versions in `imagepin.nimble`; images and actions pinned by digest or hash; Dependabot for actions and images; the thresholds of [SECURITY.md](../SECURITY.md) |
+| A dependency that is vulnerable or replaced | exact versions in `imagepin.nimble`; images and actions pinned by digest or hash; Renovate for actions, images and the Nim packages; the thresholds of [SECURITY.md](../SECURITY.md) |
 | A tampered release | signatures, build provenance, and a check of the provenance in the release job |
 
 ## The threats that were thought of
@@ -66,8 +66,8 @@ Nothing else enters: imagepin has no inbound API except `/metrics`, which only a
 | A wrong or hostile Harbor answer (a proxy page, a cut body, a very large body) | Harbor, a proxy | a parse error is reported with what the answer started with and what to check; each request has a time limit (`HTTP_TIMEOUT_SECONDS`, default 30); fuzzed |
 | A hostile object from the API server | a compromised API server | the readers are fuzzed; an object that is not what is expected is skipped or reported |
 | A mistake that deletes images | the program | imagepin never deletes an artifact or an image; the only thing it removes is a tag of its own name, and only when `unpinAfterSeconds` is set (off by default) |
-| A tampered release | the supply chain | signatures and provenance, an image pinned by digest in the Dockerfile, actions pinned by hash, Dependabot, Scorecard; see [testing.md](testing.md) |
-| A vulnerability in a dependency | the supply chain | exact versions in `imagepin.nimble`; Dependabot does not read nimble, so the dependencies are looked at by hand (see the limits below) |
+| A tampered release | the supply chain | signatures and provenance, an image pinned by digest in the Dockerfile, actions pinned by hash, Renovate, Scorecard; see [testing.md](testing.md) |
+| A vulnerability in a dependency | the supply chain | exact versions in `imagepin.nimble`, and Renovate reads them with its own patterns ([dependencies.md](dependencies.md)) |
 
 ## The design principles that were applied
 
@@ -80,6 +80,6 @@ Nothing else enters: imagepin has no inbound API except `/metrics`, which only a
 
 ## Limits that are known
 
-- Dependabot does not read `imagepin.nimble`, so a vulnerable Nim dependency is not reported by it. The dependencies are few (`yyjson`, `promlite`, `nim-kubeclient`, and the standard library), pinned by exact versions; they are looked at when a release is made.
+- Renovate has no manager for nimble: `renovate.json` reads the four lines of `imagepin.nimble` with regular expressions, and a new dependency needs its own pattern. The dependencies are few (`yyjson`, `promlite`, `nim-kubeclient`, `unittest2`, and the standard library), pinned by exact versions; they are also looked at when a release is made.
 - There is no scanner of Nim source in Scorecard or CodeQL (no `SAST` points). The substitutes are the Clang Static Analyzer over the C that Nim generates ([testing.md](testing.md#static-analysis); it sees the C, not the Nim source, and some reports are judged false positives, each with its reason), the compiler's style and import checks, the tests, and fuzzing with AddressSanitizer and UndefinedBehaviorSanitizer.
 - One maintainer ([GOVERNANCE.md](../GOVERNANCE.md)): a report is read and answered by one person.

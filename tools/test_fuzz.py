@@ -44,6 +44,13 @@ class Stats(unittest.TestCase):
             self.assertEqual(fuzz.mmap_rnd_bits(str(Path(d) / "v")), 28)
 
 
+class Cache(unittest.TestCase):
+    def test_cache_moves_the_nimble_dir_only_when_given(self):
+        self.assertEqual(fuzz.tool_env("/c")["NIMBLE_DIR"], "/c/nimble")
+        import os
+        self.assertEqual(fuzz.tool_env(None).get("NIMBLE_DIR"), os.environ.get("NIMBLE_DIR"))
+
+
 class Junit(unittest.TestCase):
     def test_one_case_per_target_with_properties_and_a_failure(self):
         ok = {"kind": None, "text": "", "measured": 9.5, "execs": 100, "corpus_files": 7}

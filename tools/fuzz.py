@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds and runs the fuzz targets of tests/fuzz (libFuzzer through C with clang).
 
-  fuzz.py --seconds N --corpus DIR --crashes DIR --junit FILE
+  fuzz.py --seconds N --corpus DIR --crashes DIR [--cache DIR] --junit FILE
       The one entry point, the same in every repository: builds the targets, divides N seconds among
       them and fuzzes. DIR/<target>/ of --corpus is the corpus that outlives the run: it is seeded from
       tests/fuzz/corpus/<target> when empty and merged (libFuzzer -merge=1) at the end. A failing input
@@ -9,7 +9,8 @@
       repository (tests/fuzz/crashes, tests/fuzz/corpus) are replayed first. N = 0 only replays.
       The JUnit file has one case per target with the properties seconds_requested, seconds_measured,
       execs and corpus_files. Exit code 0 only when no target failed and each one measured at least
-      90 % of its seconds. The Nim packages are fetched first (nimble install --depsOnly; --no-install-deps
+      90 % of its seconds. With --cache DIR the Nim packages (NIMBLE_DIR) and the compiler caches live in
+      DIR, which may be wiped at any time and only makes the next run slower, never in the corpus. The Nim packages are fetched first (nimble install --depsOnly; --no-install-deps
       skips it); the fuzzing needs no network and no token. Before the build it stops when vm.mmap_rnd_bits is above 28.
   fuzz.py build [--out DIR]
       Builds every target into DIR (default build/fuzz); ClusterFuzzLite calls it (.clusterfuzzlite/build.sh).
@@ -56,17 +57,25 @@ def seed_zip(out, name):
             z.write(f, f.name)
 
 
-def build(out):
+def tool_env(cache):
+    """The environment of nimble and of the Nim compiler: with a cache folder the packages are fetched into it."""
+    env = dict(os.environ)
+    if cache is not None:
+        env["NIMBLE_DIR"] = str(Path(cache) / "nimble")
+    return env
+
+
+def build(out, cache=None):
     out.mkdir(parents=True, exist_ok=True)
     failed = 0
     for name in targets():
         seed_zip(out, name)
         cmd = ["nim", "c", "--cc:clang", "-d:release", "-d:useMalloc", "-d:ssl", "--threads:on",
                "--noMain:on", "--mm:orc", "--path:" + str(ROOT / "src")] + sanitizer_flags() + [
-               "--nimcache:" + str(out / "nimcache" / name), "--hints:off", "--warnings:off",
+               "--nimcache:" + str((Path(cache) if cache is not None else out) / "nimcache" / name), "--hints:off", "--warnings:off",
                "--out:" + str(out / ("fuzz_" + name)), str(FUZZ / ("fuzz_" + name + ".nim"))]
         print("build", name, flush=True)
-        if subprocess.run(cmd, cwd=ROOT).returncode != 0:
+        if subprocess.run(cmd, cwd=ROOT, env=tool_env(cache)).returncode != 0:
             failed += 1
     return 1 if failed else 0
 
@@ -174,13 +183,15 @@ def write_junit(path, cases):
     ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
 
 
-def install_deps():
+def install_deps(cache=None):
     """Fetches the Nim packages of the project before the fuzzing starts (the runner has no step for it).
     The fuzzing itself needs no network."""
-    return subprocess.run(["nimble", "install", "--depsOnly", "-y"], cwd=ROOT).returncode
+    if cache is not None:
+        (Path(cache) / "nimble").mkdir(parents=True, exist_ok=True)
+    return subprocess.run(["nimble", "install", "--depsOnly", "-y"], cwd=ROOT, env=tool_env(cache)).returncode
 
 
-def fuzz(seconds, corpus, crashes, junit, out, deps=True):
+def fuzz(seconds, corpus, crashes, junit, out, deps=True, cache=None):
     bits = mmap_rnd_bits()
     if bits is None:
         print("note: vm.mmap_rnd_bits could not be read here, so it was not checked (the runner must have it at %d or less)" % MAX_MMAP_RND_BITS)
@@ -192,10 +203,10 @@ def fuzz(seconds, corpus, crashes, junit, out, deps=True):
     if not names:
         print("error: no fuzz target in %s" % FUZZ, file=sys.stderr)
         return 2
-    if deps and install_deps() != 0:
+    if deps and install_deps(cache) != 0:
         print("error: nimble could not install the packages of the project", file=sys.stderr)
         return 1
-    if build(out) != 0:
+    if build(out, cache) != 0:
         print("error: a target did not build (it is an error case in the JUnit file)", file=sys.stderr)
     each = seconds // len(names)
     cases = []
@@ -218,6 +229,7 @@ def main(argv):
     ap.add_argument("--seconds", type=int, required=True, help="seconds for all targets together (0: replay only)")
     ap.add_argument("--corpus", required=True, help="folder that outlives the run: <target>/ for each target")
     ap.add_argument("--crashes", required=True, help="folder for the failing inputs: <target>/ for each target")
+    ap.add_argument("--cache", help="folder for the Nim packages and the compiler caches; it may be wiped at any time")
     ap.add_argument("--junit", required=True, help="JUnit XML file to write")
     ap.add_argument("--out", default=str(ROOT / "build" / "fuzz"), help="where the targets are built")
     ap.add_argument("--no-install-deps", action="store_true",
@@ -225,7 +237,8 @@ def main(argv):
     a = ap.parse_args(argv)
     if a.seconds < 0:
         ap.error("--seconds must not be negative")
-    return fuzz(a.seconds, Path(a.corpus).resolve(), Path(a.crashes).resolve(), a.junit, Path(a.out), deps=not a.no_install_deps)
+    return fuzz(a.seconds, Path(a.corpus).resolve(), Path(a.crashes).resolve(), a.junit, Path(a.out), deps=not a.no_install_deps,
+                cache=Path(a.cache).resolve() if a.cache else None)
 
 
 if __name__ == "__main__":

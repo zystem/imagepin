@@ -2,7 +2,7 @@ name: fuzz (pull request)
 
 # ClusterFuzzLite: the corpus and the saved crashes are replayed, then the
 # targets of tests/fuzz are fuzzed for 5 minutes on the code that changed.
-# The verdict as JUnit XML is made by `tools/fuzz.py run` (replay only).
+# The verdict as JUnit XML is made by `tools/fuzz.py --seconds 0` (replay only).
 # No `paths` filter: `fuzz` and `replay` are required checks of the branch
 # rules, and a required check that never starts blocks the pull request.
 on:
@@ -48,7 +48,7 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build -f .clusterfuzzlite/Dockerfile -t imagepin-fuzz .
-      - run: docker run --rm -e SRC=/src -v "$PWD/build/fuzz:/out" imagepin-fuzz python3 -I /src/imagepin/tools/fuzz.py run --build --seconds 0 --out /out --junit /out/results/fuzz.xml
+      - run: docker run --rm -e SRC=/src -v "$PWD/build/fuzz:/out" imagepin-fuzz python3 -I /src/imagepin/tools/fuzz.py --no-install-deps --seconds 0 --corpus /out/corpus --crashes /out/found --out /out --junit /out/results/fuzz.xml
       - run: python3 -I tools/junit_check.py build/fuzz/results fuzz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

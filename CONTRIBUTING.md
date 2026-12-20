@@ -7,7 +7,7 @@
 - **Tests**: a change of behaviour comes with a test that fails without it; a fault that was found comes with a test of its own (a regression test); a parser of input comes with a fuzz target in `tests/fuzz`. This is the policy of the project and a pull request without such a test is asked to add it.
 - **Documents**: one kind of page (tutorial, how-to, reference, explanation); a command comes with what it prints; what was not run is written "not run"; a new setting, flag or message has its line in its page in the same change. `t_docs` and `t_readme` fail when the pages and the program differ.
 - **Scripts**: in Python or in the language of the project (Nim); logic is not put into a shell script, and a program is started with an argument list, never through a shell.
-- **Commits**: a short subject saying what changed and why; `CHANGELOG.md` is kept for user-visible changes; the release process is in [docs/testing.md](docs/testing.md#release).
+- **Commits**: a short subject saying what changed and why; `CHANGELOG.md` is kept for user-visible changes; how to make a release is in [docs/releasing.md](docs/releasing.md).
 - **Conduct**: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). **Governance and roles**: [GOVERNANCE.md](GOVERNANCE.md). **Plans**: [docs/roadmap.md](docs/roadmap.md).
 - **Sign-off (DCO)**: every commit carries a `Signed-off-by: Name <email>` line (`git commit -s`), which says that you have the right to submit the work under the license of the project, as in [DCO.md](DCO.md). The `DCO` workflow checks every commit of a pull request (bots are exempt) and a commit without the line fails it.
 - **License**: by contributing you agree that your work is under the MIT license of the project.

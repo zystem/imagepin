@@ -4,7 +4,7 @@ _Kind: explanation._ What imagepin intends to do and not to do in the next year 
 
 ## What is planned
 
-- **A second maintainer**, so that the project does not depend on one person ([GOVERNANCE.md](../GOVERNANCE.md)). A person was invited with write access on 2026-12-17; the invitation is not accepted yet, and the access to the settings and to the packages in `ghcr.io` is not given. Not done until that person can make a release.
+- **A second maintainer who has made a release**, so that the project does not depend on one person ([GOVERNANCE.md](../GOVERNANCE.md)). A person was invited with write access on 2026-12-17 and has it (seen on 2026-12-20). Not done until that person has made a release by [releasing.md](releasing.md): the access to the packages in `ghcr.io` is not proven.
 - **Checks that were not run** ([status.md](status.md)): a run against Harbor over HTTPS, `cosign verify-attestation` of the provenance of the image, and a long fuzz run started by hand (`cflite_batch.yml`).
 - **Stay current** with the Nim versions that the project supports (2.4 and the floor 2.2), and with Kubernetes and Harbor releases: a change of an API that imagepin reads is a fix, with a test.
 - **More fuzz targets** when a new parser of input is added; each parser of input that imagepin does not control has one.

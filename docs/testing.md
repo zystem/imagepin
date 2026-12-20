@@ -87,6 +87,6 @@ Run on 2026-12-16 on a laptop with clang 18.1.3 and Nim 2.4.0: 60 seconds for ea
 6. the SPDX SBOM that the image build attached to the image, saved as `imagepin-X.Y.Z.spdx.json` (`tools/release.py sbom`; the step fails if it is missing or lists no package);
 7. a GitHub release with the chart package, its provenance bundle, the SBOM and the checksums.
 
-To release: raise the version in `imagepin.nimble` and `Chart.yaml`, add the CHANGELOG section, merge, then tag the merge commit on `main` and push the tag. Run on GitHub for 0.1.0 on 2026-12-10, and for later versions as the status page says (see [status](status.md)).
+The steps of a person who makes a release are in [releasing.md](releasing.md). Run on GitHub for 0.1.0 on 2026-12-10, and for later versions as the status page says (see [status](status.md)).
 
 `scorecard.yml` runs the OpenSSF Scorecard. The actions are pinned by commit.

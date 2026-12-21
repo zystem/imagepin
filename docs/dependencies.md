@@ -26,7 +26,7 @@ A dependency is added only when writing the code ourselves would be longer and r
 
 ## How they are tracked
 
-- **Images and actions**: Dependabot opens a pull request every week ([dependabot.yml](../.github/dependabot.yml)).
-- **Nim packages**: Dependabot does not read nimble. They are looked at by hand when a release is made: the version in use is compared with the latest one, and the CHANGELOG and the issues of the package are read for security fixes. This is a known weakness ([security.md](security.md)).
+- **Everything**: Renovate (the app of GitHub, configured by [renovate.json](../renovate.json)) opens pull requests for the actions (by commit hash, including the shared workflows of zystem/ci), the base images of the Dockerfile and of CI (by digest) and the four Nim packages of `imagepin.nimble` (`yyjson`, `promlite`, `unittest2`, and `nim-kubeclient` by tag; Renovate has no manager for nimble, so regular expressions in `renovate.json` read those lines). The version of Nim itself (`ghcr.io/zystem/nim`) is the one exception: only its digest is refreshed, and the version is moved by hand with `ci.yml` and the name of the required check, so that they never differ. Not run before the first Renovate pull request of this repository: the patterns were tested on the real `imagepin.nimble`, not by Renovate.
+- **Nim packages, as a second look**: when a release is made, the version in use is compared with the latest one, and the CHANGELOG and the issues of the package are read for security fixes.
 - **Known vulnerabilities**: the weekly Scorecard run checks the repository for known vulnerabilities in the dependencies that it can read. A release is not made with a known unfixed vulnerability of medium or higher severity in a dependency ([SECURITY.md](../SECURITY.md)).
 - **Update**: a new version is taken by changing the line in `imagepin.nimble`; `nimble test` and the fuzz targets run on the pull request.

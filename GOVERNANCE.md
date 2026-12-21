@@ -6,7 +6,7 @@ imagepin is a small project with one maintainer. This file says how it is run, s
 
 | Member | Role | Access to sensitive resources |
 |---|---|---|
-| `zystem` (the owner of the repository) | maintainer: decides, reviews and merges, makes releases, answers security reports, holds the settings of the repository (the ruleset of `main`, the security settings, Dependabot), the container package and the chart package in `ghcr.io`, and the badge entry | admin of the repository and of its settings and packages; the release workflow has no long-lived secret: it signs with its own identity (keyless) and publishes with the token of the run |
+| `zystem` (the owner of the repository) | maintainer: decides, reviews and merges, makes releases, answers security reports, holds the settings of the repository (the ruleset of `main`, the security settings, Renovate), the container package and the chart package in `ghcr.io`, and the badge entry | admin of the repository and of its settings and packages; the release workflow has no long-lived secret: it signs with its own identity (keyless) and publishes with the token of the run |
 | `Juliesergienko` (invited on 2026-12-17; the invitation is no longer open and the person is a collaborator with `write`, seen on 2026-12-20) | second maintainer: reviews and merges pull requests, can push a release tag ([docs/releasing.md](docs/releasing.md)) | write access to the repository (a push of branches, of pull requests and of tags; the ruleset of `main` still applies to everyone). No access to the settings, to the packages in `ghcr.io` or to the badge entry |
 | contributors | anyone who sends a pull request or an issue | none |
 
@@ -39,7 +39,7 @@ The project must be able to create and close issues, accept changes and release 
 | create and close issues, label and answer | write access | either |
 | review and merge a pull request | write access; the checks pass (the ruleset on `main`) | either |
 | make a release | write access to push a signed tag; the steps in [docs/releasing.md](docs/releasing.md); the workflow `release.yml` builds, and the shared workflow of zystem/ci signs the files with its own identity and publishes with the token of the run | either; the tag is signed with the key of whoever makes it. **Not run:** a release made by the second maintainer (see [docs/releasing.md](docs/releasing.md#what-the-second-maintainer-needs-and-what-was-not-checked)) |
-| update the dependencies | Dependabot opens the pull requests; merge them | either |
+| update the dependencies | Renovate opens the pull requests; merge them | either |
 | change the settings of the repository, the rulesets, the security settings, the packages, give or take access | admin | the owner only (a personal repository has no role between write and owner) |
 | read private vulnerability reports | admin or security manager | the owner only; see [SECURITY.md](SECURITY.md) |
 

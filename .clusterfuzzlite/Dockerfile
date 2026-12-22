@@ -1,4 +1,4 @@
-FROM gcr.io/oss-fuzz-base/base-builder@sha256:5c9ca0aedf9137c79c36219a47904393c3a0dcfd9ac3ae0d6cefd47a69ce482b
+FROM gcr.io/oss-fuzz-base/base-builder@sha256:3559aac7afdd97af6a2084276b32c537d47c39e0afafb55e9daeef58c8004020
 
 # Nim 2.4.2 for glibc, checked against the SHA-256 that nim-lang.org publishes
 # (nim-2.4.2-linux_x64.tar.xz.sha256).

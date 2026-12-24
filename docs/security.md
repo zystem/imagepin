@@ -80,6 +80,6 @@ Nothing else enters: imagepin has no inbound API except `/metrics`, which only a
 
 ## Limits that are known
 
-- Renovate has no manager for nimble: `renovate.json` reads the four lines of `imagepin.nimble` with regular expressions, and a new dependency needs its own pattern. The dependencies are few (`yyjson`, `promlite`, `nim-kubeclient`, `unittest2`, and the standard library), pinned by exact versions; they are also looked at when a release is made.
+- Renovate has no manager for nimble: the shared preset `zystem/renovatebot:nim` (extended by `renovate.json`) reads the lines of `imagepin.nimble` with regular expressions; a package that the preset does not know needs a rule there. The dependencies are few (`yyjson`, `promlite`, `nim-kubeclient`, `unittest2`, and the standard library), pinned by exact versions; they are also looked at when a release is made.
 - There is no scanner of Nim source in Scorecard or CodeQL (no `SAST` points). The substitutes are the Clang Static Analyzer over the C that Nim generates ([testing.md](testing.md#static-analysis); it sees the C, not the Nim source, and some reports are judged false positives, each with its reason), the compiler's style and import checks, the tests, and fuzzing with AddressSanitizer and UndefinedBehaviorSanitizer.
 - One maintainer ([GOVERNANCE.md](../GOVERNANCE.md)): a report is read and answered by one person.

@@ -1,66 +1,15 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:best-practices"
+    "config:best-practices",
+    "github>zystem/renovatebot:nim"
   ],
-  "customManagers": [
-    {
-      "description": "yyjson in imagepin.nimble: requires \"yyjson == X.Y.Z\" (Renovate has no manager for nimble); the tags of zystem/nim-yyjson are vX.Y.Z",
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/(^|/)imagepin\\.nimble$/"
-      ],
-      "matchStrings": [
-        "requires \"yyjson == (?<currentValue>[0-9][^\"]*)\""
-      ],
-      "depNameTemplate": "yyjson",
-      "packageNameTemplate": "zystem/nim-yyjson",
-      "datasourceTemplate": "github-tags",
-      "extractVersionTemplate": "^v(?<version>.+)$"
-    },
-    {
-      "description": "promlite in imagepin.nimble: requires \"promlite == X.Y.Z\" (Renovate has no manager for nimble); the tags of zystem/nim-promlite are vX.Y.Z",
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/(^|/)imagepin\\.nimble$/"
-      ],
-      "matchStrings": [
-        "requires \"promlite == (?<currentValue>[0-9][^\"]*)\""
-      ],
-      "depNameTemplate": "promlite",
-      "packageNameTemplate": "zystem/nim-promlite",
-      "datasourceTemplate": "github-tags",
-      "extractVersionTemplate": "^v(?<version>.+)$"
-    },
-    {
-      "description": "unittest2 in imagepin.nimble: requires \"unittest2 == X.Y.Z\" (Renovate has no manager for nimble); the tags of status-im/nim-unittest2 are vX.Y.Z",
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/(^|/)imagepin\\.nimble$/"
-      ],
-      "matchStrings": [
-        "requires \"unittest2 == (?<currentValue>[0-9][^\"]*)\""
-      ],
-      "depNameTemplate": "unittest2",
-      "packageNameTemplate": "status-im/nim-unittest2",
-      "datasourceTemplate": "github-tags",
-      "extractVersionTemplate": "^v(?<version>.+)$"
-    },
-    {
-      "description": "The tagged dependency in imagepin.nimble (Renovate has no manager for nimble)",
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/(^|/)imagepin\\.nimble$/"
-      ],
-      "matchStrings": [
-        "\"https://github\\.com/(?<depName>[^/\"#]+/[^/\"#]+)#(?<currentValue>v[0-9][^\"]*)\""
-      ],
-      "datasourceTemplate": "github-tags"
-    }
-  ],
+  "timezone": "UTC",
+  "schedule": ["before 6am on monday"],
+  "prConcurrentLimit": 5,
   "packageRules": [
     {
-      "description": "The Nim version is moved by hand, together: the Dockerfile, the matrix of ci.yml and the name of the required check `test (Nim X.Y.Z)` in the ruleset. Renovate only refreshes the digest of the tag in use.",
+      "description": "The Nim version is moved by hand, together: the Dockerfile, the images and the matrix of ci.yml, the Nim of .clusterfuzzlite/Dockerfile and the name of the required check `test (Nim X.Y.Z)` in the ruleset (the shared preset reads `nim-version:` and `ARG NIM_VERSION=`, which imagepin does not use). Renovate only refreshes the digest of the tag in use.",
       "matchPackageNames": [
         "ghcr.io/zystem/nim"
       ],

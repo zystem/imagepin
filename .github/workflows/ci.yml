@@ -12,17 +12,17 @@ permissions:
 
 jobs:
   test:
-    # Nim 2.4.2 is the stable one; 2.2.12 is the floor (`nim >= 2.2.0`). The images are ghcr.io/zystem/nim (github.com/zystem/nim-alpine),
+    # Nim 2.4.4 is the stable one; 2.2.12 is the floor (`nim >= 2.2.0`). The images are ghcr.io/zystem/nim (github.com/zystem/nim-alpine),
     # pinned by digest: the official nimlang/nim has no Alpine image after 2.2.6. t_readme runs tests/e2e/run.py, which needs python3.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        nim: ["2.4.2", "2.2.12"]
+        nim: ["2.4.4", "2.2.12"]
         include:
-          - nim: "2.4.2"
-            image: ghcr.io/zystem/nim:2.4.2-alpine@sha256:cf5ea1b07d979a70b8dc0aec4481981bd345ddbc9306c3092d703e2e565f93d4
+          - nim: "2.4.4"
+            image: ghcr.io/zystem/nim:2.4.4-alpine@sha256:684b8d15fa41f6ddc6430756040c11aea6c7fb173f3eb580d28179b6e7d47a4f
           - nim: "2.2.12"
             image: ghcr.io/zystem/nim:2.2.12-alpine@sha256:f5558330fc71a8dede2d500a09c6ab634e4e85a38bee9c078bb72d905b96305a
     name: test (Nim ${{ matrix.nim }})
@@ -53,7 +53,7 @@ jobs:
     # Static analysis: the Clang Static Analyzer over the C that Nim makes of the program (tools/analyze.py). Same image as `test`.
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    container: ghcr.io/zystem/nim:2.4.2-alpine@sha256:cf5ea1b07d979a70b8dc0aec4481981bd345ddbc9306c3092d703e2e565f93d4
+    container: ghcr.io/zystem/nim:2.4.4-alpine@sha256:684b8d15fa41f6ddc6430756040c11aea6c7fb173f3eb580d28179b6e7d47a4f
     steps:
       - run: apk add --no-cache gcc musl-dev openssl-dev git python3 clang clang-analyzer
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -76,7 +76,7 @@ jobs:
     # And the build is repeatable: two builds of the same source are the same file (tools/repro.py). Same image as `test`.
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    container: ghcr.io/zystem/nim:2.4.2-alpine@sha256:cf5ea1b07d979a70b8dc0aec4481981bd345ddbc9306c3092d703e2e565f93d4
+    container: ghcr.io/zystem/nim:2.4.4-alpine@sha256:684b8d15fa41f6ddc6430756040c11aea6c7fb173f3eb580d28179b6e7d47a4f
     steps:
       - run: apk add --no-cache gcc musl-dev openssl-dev git python3
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -2,7 +2,7 @@ name: fuzz (long run)
 
 # A long run started by hand: 4 hours of fuzzing, the corpus and every crash kept
 # as artifacts. It has no schedule: the weekly long run, with a corpus that is kept
-# between runs, is the Buildbot project that calls tools/fuzz.py (docs/testing.md).
+# between runs, is the CiNim trigger fuzz-imagepin-weekly that calls tools/fuzz.py (docs/testing.md).
 # It is never started on the laptop.
 on:
   workflow_dispatch:

@@ -1,0 +1,24 @@
+name: nim-analyzer
+
+# The static analysis of Nim code by nim-analyzer (the shared workflow of zystem/ci): the SARIF goes to
+# code scanning, the JUnit XML and the SARIF are kept as the artifact `nim-analyzer`. The packages come
+# from tools/analyzer_deps.py. A finding is mended in the code, never switched off. The check is named
+# `nim-analyzer / nim-analyzer`.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  nim-analyzer:
+    permissions:
+      contents: read
+      security-events: write
+    uses: zystem/ci/.github/workflows/nim-analyzer.yml@390091a38afd23dffadd9974d1804ed102cf46e2 # v0.1.5
+    with:
+      project: src/imagepin.nim
+      deps-script: tools/analyzer_deps.py
+      args: -d:ssl --path:src

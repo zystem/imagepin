@@ -67,7 +67,7 @@ Run on 2026-12-16 on a laptop with clang 18.1.3 and Nim 2.4.0: 60 seconds for ea
 
 | Job | Does |
 |---|---|
-| `test` | on Nim 2.4.2 and on 2.2.12 (the floor), in `ghcr.io/zystem/nim` images (from [nim-alpine](https://github.com/zystem/nim-alpine), pinned by digest; the Dockerfile builds with the 2.4.2 one): `nimble test`, then `tools/junit_check.py`, which reads the XML and fails on a missing or unclosed result file; the XML is kept as an artifact |
+| `test` | on Nim 2.4.4 and on 2.2.12 (the floor), in `ghcr.io/zystem/nim` images (from [nim-alpine](https://github.com/zystem/nim-alpine), pinned by digest; the Dockerfile builds with the 2.4.4 one): `nimble test`, then `tools/junit_check.py`, which reads the XML and fails on a missing or unclosed result file; the XML is kept as an artifact |
 | `chart` | `helm lint`, and the rule tests of the alerts (`tests/alerts/run.py`, results read from its XML) with promtool 3.13.6 (downloaded, and checked against a pinned sha256) |
 | `analyze` | the static analysis above, in the same image as `test` with `clang`; the XML is kept as an artifact |
 | `coverage` | the statement coverage of the unit tests (at least 80%) and the repeatable build, in the same image as `test`; the XML is kept as an artifact |

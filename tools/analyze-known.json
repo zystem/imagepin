@@ -44,13 +44,6 @@
   "reason": "Nim keeps the data pointer of an empty sequence or array nil and its length 0; the analyzer does not know that a nil pointer goes with length 0, so it follows a path with a nil pointer and a positive length that cannot happen. The caller of `contains` passes the pointer and the length of one array. Here it is the destructor of a sequence of ImageUse."
  },
  {
-  "module": "@mimagepin@skube.nim.c",
-  "check": "core.uninitialized.Assign",
-  "function": "wanted_u0__imagepinZkube",
-  "text": "Assigned value is garbage or undefined",
-  "reason": "`wanted` is a `case` over every value of the enum `Source`; Nim writes a `default: __builtin_unreachable()` branch and leaves the result unset on it. The analyzer follows a value of the enum that is not one of its members, which cannot happen."
- },
- {
   "module": "@mimagepin@spinner.nim.c",
   "check": "core.NullDereference",
   "function": "eqcopy__u23__imagepinZpinner",

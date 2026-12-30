@@ -13,8 +13,8 @@ bin = @["imagepin"]
 requires "nim >= 2.2.0"
 requires "yyjson == 1.0.1"
 requires "promlite == 0.3.4"
-requires "https://github.com/zystem/nim-kubeclient#v0.5.2"
-requires "unittest2 == 0.3.0"
+requires "https://github.com/zystem/nim-kubeclient#v0.5.3"
+requires "unittest2 == 0.3.1"
 
 # Tasks
 

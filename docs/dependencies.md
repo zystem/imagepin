@@ -9,9 +9,9 @@ The list that a machine can read is [imagepin.nimble](../imagepin.nimble) (the `
 | Dependency | What for | Pinned as |
 |---|---|---|
 | `yyjson` 1.0.1 | reading JSON (it holds the C library yyjson) | an exact version |
-| `promlite` 0.2.0 | the metrics endpoint | an exact version |
-| `nim-kubeclient` v0.5.2 | the Kubernetes API calls | a tag of the repository |
-| `unittest2` 0.3.0 | the tests only | an exact version |
+| `promlite` 0.3.4 | the metrics endpoint | an exact version |
+| `nim-kubeclient` v0.5.3 | the Kubernetes API calls | a tag of the repository |
+| `unittest2` 0.3.1 | the tests only | an exact version |
 | the Nim standard library, OpenSSL (from the system) | HTTP, TLS | the Nim version of the builder image; the OpenSSL of the Alpine of the image |
 | base images (`ghcr.io/zystem/nim`, `alpine`) | building and running | a digest |
 | GitHub Actions | CI and release | a commit hash |

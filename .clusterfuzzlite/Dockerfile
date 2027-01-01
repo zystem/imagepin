@@ -1,4 +1,4 @@
-FROM gcr.io/oss-fuzz-base/base-builder@sha256:1adb339640ec21628528c1c83cb714059762cc8e678415aa6b0e8f2129b66501
+FROM gcr.io/oss-fuzz-base/base-builder@sha256:a8afac76d8d4c0a9df880108400a35421ba02a94fe6fe8bd6a11ce17bad5600f
 
 # Nim 2.4.4 comes only from zystem/nim-pkg: the deb of its release nim-2.4.4-r4, checked against its SHA256SUMS.
 # (`gh attestation verify nim_2.4.4-4_amd64.deb --repo zystem/nim-pkg` passed on 2026-12-31.) nim-lang.org is not used.

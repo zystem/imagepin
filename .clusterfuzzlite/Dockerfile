@@ -1,4 +1,4 @@
-FROM gcr.io/oss-fuzz-base/base-builder@sha256:a8afac76d8d4c0a9df880108400a35421ba02a94fe6fe8bd6a11ce17bad5600f
+FROM gcr.io/oss-fuzz-base/base-builder@sha256:08dbf6ba37fc7079a554546bf74df8a07e4ebf51365a565ec52e4f237f64b07d
 
 # Nim 2.4.4 from the image ghcr.io/zystem/nim-upstream (the mirror of the official Debian image, glibc like this base), by digest.
 # nim-lang.org is not used: it answered 522 on 2026-12-25 and every fuzz check failed.

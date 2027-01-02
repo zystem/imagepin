@@ -8,9 +8,10 @@
   "prConcurrentLimit": 5,
   "packageRules": [
     {
-      "description": "The Nim version is moved by hand, together: the Dockerfile, the images and the matrix of ci.yml, the Nim of .clusterfuzzlite/Dockerfile (the deb of a zystem/nim-pkg release, by tag and SHA-256) and the name of the required check `test (Nim X.Y.Z)` in the ruleset (the shared preset reads `nim-version:` and `ARG NIM_VERSION=`, which imagepin does not use). Renovate only refreshes the digest of the tag in use.",
+      "description": "The Nim version is moved by hand, together: the Dockerfile, the images and the matrix of ci.yml, the Nim of .clusterfuzzlite/Dockerfile (the mirror image `ghcr.io/zystem/nim-upstream`) and the name of the required check `test (Nim X.Y.Z)` in the ruleset (the shared preset reads `nim-version:` and `ARG NIM_VERSION=`, which imagepin does not use). Renovate only refreshes the digest of the tag in use.",
       "matchPackageNames": [
-        "ghcr.io/zystem/nim"
+        "ghcr.io/zystem/nim",
+        "ghcr.io/zystem/nim-upstream"
       ],
       "matchUpdateTypes": [
         "major",
